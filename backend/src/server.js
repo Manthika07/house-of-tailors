@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/auth.js';
 import dashboardRoutes from './routes/dashboard.js';
+import ordersRoutes from './routes/orders.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -23,6 +24,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/orders', ordersRoutes);
 app.use('/api', apiRoutes);
 
 app.use((err, _req, res, _next) => {

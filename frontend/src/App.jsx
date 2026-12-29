@@ -4,13 +4,17 @@ import LoginPage from './pages/LoginPage';
 import LayoutShell from './components/LayoutShell';
 
 import { DashboardOverviewScreen, ScreenInventoryScreen } from './modules/DashboardScreens';
+import { OrderPrintScreen } from './modules/OrderScreens';
+import OrderDashboardScreen from './modules/orders/OrderDashboardScreen';
+import AllOrdersScreen from './modules/orders/AllOrdersScreen';
+import OrderFormScreen from './modules/orders/OrderFormScreen';
+import OrderDetailsScreen from './modules/orders/OrderDetailsScreen';
 import {
-  OrderDashboardScreen,
-  OrderDetailScreen,
-  OrderFormScreen,
-  OrderListScreen,
-  OrderPrintScreen,
-} from './modules/OrderScreens';
+  ArchivedOrdersScreen,
+  DueOrdersScreen,
+  OrderHistoryScreen,
+  OrderTrackingScreen,
+} from './modules/orders/OrderWorkflowScreens';
 import {
   CustomerDashboardScreen,
   CustomerFormScreen,
@@ -78,17 +82,24 @@ function AppRoutes({ user }) {
   if (path === '/' || path === '/dashboard') return <DashboardOverviewScreen user={user} />;
   if (path === '/screens') return <ScreenInventoryScreen />;
 
-  // Orders
-  if (path === '/orders/overview') return <OrderDashboardScreen />;
-  if (path === '/orders') return <OrderListScreen title="All Orders" />;
-  if (path === '/orders/new') return <OrderFormScreen />;
-  if (path === '/orders/tracking') return <OrderListScreen title="Order Tracking & Status Management" isTracking />;
-  if (path === '/orders/pending') return <OrderListScreen title="Pending Orders" statusFilter="Pending" />;
-  if (path === '/orders/confirmed') return <OrderListScreen title="Confirmed Orders" statusFilter="Confirmed" />;
-  if (path === '/orders/production') return <OrderListScreen title="Production Orders" statusFilter="In Production" />;
-  if (path === '/orders/completed') return <OrderListScreen title="Completed Orders" statusFilter="Completed" />;
-  if (path === '/orders/cancelled') return <OrderListScreen title="Cancelled Orders" statusFilter="Cancelled" />;
-  if (path === '/orders/history') return <OrderListScreen title="Order History" />;
+  // Orders (Complete 10-Screen Module)
+  if (path === '/orders/dashboard' || path === '/orders/overview') return <OrderDashboardScreen />;
+  if (path === '/orders') return <AllOrdersScreen />;
+  if (path === '/orders/create' || path === '/orders/new') return <OrderFormScreen />;
+  if (path === '/orders/tracking') return <OrderTrackingScreen />;
+  if (path === '/orders/due') return <DueOrdersScreen />;
+  if (path === '/orders/overdue') return <DueOrdersScreen overdueOnly />;
+  if (path === '/orders/history') return <OrderHistoryScreen />;
+  if (path === '/orders/archived') return <ArchivedOrdersScreen />;
+  if (path === '/orders/draft') return <AllOrdersScreen initialStatus="Draft" />;
+  if (path === '/orders/pending') return <AllOrdersScreen initialStatus="Pending" />;
+  if (path === '/orders/confirmed') return <AllOrdersScreen initialStatus="Confirmed" />;
+  if (path === '/orders/production') return <AllOrdersScreen initialStatus="In Production" />;
+  if (path === '/orders/quality-checking') return <AllOrdersScreen initialStatus="Quality Checking" />;
+  if (path === '/orders/ready') return <AllOrdersScreen initialStatus="Ready for Delivery" />;
+  if (path === '/orders/delivered') return <AllOrdersScreen initialStatus="Delivered" />;
+  if (path === '/orders/completed') return <AllOrdersScreen initialStatus="Completed" />;
+  if (path === '/orders/cancelled') return <AllOrdersScreen initialStatus="Cancelled" />;
   let m = matchPath('/orders/:id/edit', path);
   if (m) return <OrderFormScreen orderId={m.id} />;
   m = matchPath('/orders/:id/invoice', path);
@@ -96,7 +107,7 @@ function AppRoutes({ user }) {
   m = matchPath('/orders/:id/print', path);
   if (m) return <OrderPrintScreen orderId={m.id} mode="print" />;
   m = matchPath('/orders/:id', path);
-  if (m) return <OrderDetailScreen orderId={m.id} />;
+  if (m) return <OrderDetailsScreen orderId={m.id} />;
 
   // Customers
   if (path === '/customers/overview') return <CustomerDashboardScreen />;

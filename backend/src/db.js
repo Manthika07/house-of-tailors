@@ -165,11 +165,29 @@ db.exec(`
     quantity INTEGER NOT NULL DEFAULT 1,
     order_date TEXT NOT NULL DEFAULT (date('now')),
     due_date TEXT NOT NULL,
-    priority TEXT CHECK (priority IN ('Normal', 'High', 'Urgent')) NOT NULL DEFAULT 'Normal',
-    status TEXT CHECK (status IN ('Pending', 'Confirmed', 'In Production', 'Quality Checking', 'Ready for Delivery', 'Delivered', 'Completed', 'Alteration', 'Cancelled')) NOT NULL DEFAULT 'Pending',
+    priority TEXT NOT NULL DEFAULT 'Normal',
+    status TEXT NOT NULL DEFAULT 'Pending',
     total_amount REAL NOT NULL DEFAULT 0,
     advance_paid REAL NOT NULL DEFAULT 0,
     notes TEXT,
+    order_type TEXT DEFAULT 'Custom Tailoring',
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
+    order_source TEXT DEFAULT 'Walk-in',
+    discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    service_charges REAL NOT NULL DEFAULT 0,
+    material_charges REAL NOT NULL DEFAULT 0,
+    payment_method TEXT DEFAULT 'Cash',
+    payment_reference TEXT,
+    attachments_json TEXT,
+    production_instructions TEXT,
+    delay_reason TEXT,
+    workflow_stage TEXT DEFAULT 'Order Created',
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    archived_at TEXT,
+    archived_by TEXT,
+    archive_reason TEXT,
+    original_status TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -178,9 +196,24 @@ db.exec(`
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     design_id TEXT REFERENCES designs(id),
     measurement_id TEXT REFERENCES measurements(id),
+    garment_category TEXT DEFAULT 'For Him',
     garment_name TEXT NOT NULL,
+    style TEXT,
+    fabric TEXT,
+    color TEXT,
     quantity INTEGER NOT NULL DEFAULT 1,
-    unit_price REAL NOT NULL DEFAULT 0
+    unit_price REAL NOT NULL DEFAULT 0,
+    notes TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS order_status_history (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    note TEXT,
+    changed_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS production_tasks (
@@ -311,6 +344,29 @@ const safeAlters = [
   "ALTER TABLE materials ADD COLUMN material_code TEXT",
   "ALTER TABLE materials ADD COLUMN supplier_id TEXT",
   "ALTER TABLE materials ADD COLUMN location TEXT DEFAULT 'Main Store'",
+  "ALTER TABLE orders ADD COLUMN order_type TEXT DEFAULT 'Custom Tailoring'",
+  "ALTER TABLE orders ADD COLUMN branch TEXT DEFAULT 'Colombo 07 - Flagship'",
+  "ALTER TABLE orders ADD COLUMN order_source TEXT DEFAULT 'Walk-in'",
+  "ALTER TABLE orders ADD COLUMN discount REAL DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN tax REAL DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN service_charges REAL DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN material_charges REAL DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN payment_method TEXT DEFAULT 'Cash'",
+  "ALTER TABLE orders ADD COLUMN payment_reference TEXT",
+  "ALTER TABLE orders ADD COLUMN attachments_json TEXT",
+  "ALTER TABLE orders ADD COLUMN production_instructions TEXT",
+  "ALTER TABLE orders ADD COLUMN delay_reason TEXT",
+  "ALTER TABLE orders ADD COLUMN workflow_stage TEXT DEFAULT 'Order Created'",
+  "ALTER TABLE orders ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE orders ADD COLUMN archived_at TEXT",
+  "ALTER TABLE orders ADD COLUMN archived_by TEXT",
+  "ALTER TABLE orders ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE orders ADD COLUMN original_status TEXT",
+  "ALTER TABLE order_items ADD COLUMN garment_category TEXT DEFAULT 'For Him'",
+  "ALTER TABLE order_items ADD COLUMN style TEXT",
+  "ALTER TABLE order_items ADD COLUMN fabric TEXT",
+  "ALTER TABLE order_items ADD COLUMN color TEXT",
+  "ALTER TABLE order_items ADD COLUMN notes TEXT",
 ];
 for (const sql of safeAlters) {
   try {
