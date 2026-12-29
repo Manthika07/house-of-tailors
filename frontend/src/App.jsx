@@ -15,12 +15,20 @@ import {
   OrderHistoryScreen,
   OrderTrackingScreen,
 } from './modules/orders/OrderWorkflowScreens';
+import CustomerDashboardScreen from './modules/customers/CustomerDashboardScreen';
+import AllCustomersScreen from './modules/customers/AllCustomersScreen';
+import CustomerDirectoryScreen from './modules/customers/CustomerDirectoryScreen';
+import CustomerFormScreen from './modules/customers/CustomerFormScreen';
+import CustomerProfileScreen from './modules/customers/CustomerProfileScreen';
 import {
-  CustomerDashboardScreen,
-  CustomerFormScreen,
-  CustomerListScreen,
-  CustomerProfileScreen,
-} from './modules/CustomerScreens';
+  ArchivedCustomersScreen,
+  CustomerAlterationsScreen,
+  CustomerAppointmentsScreen,
+  CustomerHistoryScreen,
+  CustomerMeasurementsScreen,
+  CustomerOrdersScreen,
+  CustomerPaymentsScreen,
+} from './modules/customers/CustomerSubScreens';
 import {
   MeasurementDetailScreen,
   MeasurementFormScreen,
@@ -109,22 +117,34 @@ function AppRoutes({ user }) {
   m = matchPath('/orders/:id', path);
   if (m) return <OrderDetailsScreen orderId={m.id} />;
 
-  // Customers
-  if (path === '/customers/overview') return <CustomerDashboardScreen />;
-  if (path === '/customers') return <CustomerListScreen />;
-  if (path === '/customers/new') return <CustomerFormScreen />;
+  // Customers (Complete 13-Screen CRM Module)
+  if (path === '/customers/dashboard' || path === '/customers/overview') return <CustomerDashboardScreen />;
+  if (path === '/customers') return <AllCustomersScreen />;
+  if (path === '/customers/new' || path === '/customers/create') return <CustomerFormScreen />;
+  if (path === '/customers/directory') return <CustomerDirectoryScreen />;
+  if (path === '/customers/measurements') return <CustomerMeasurementsScreen />;
+  if (path === '/customers/orders') return <CustomerOrdersScreen />;
+  if (path === '/customers/payments') return <CustomerPaymentsScreen />;
+  if (path === '/customers/alterations') return <CustomerAlterationsScreen />;
+  if (path === '/customers/appointments') return <CustomerAppointmentsScreen />;
+  if (path === '/customers/history') return <CustomerHistoryScreen />;
+  if (path === '/customers/archived') return <ArchivedCustomersScreen />;
   m = matchPath('/customers/:id/edit', path);
   if (m) return <CustomerFormScreen customerId={m.id} />;
   m = matchPath('/customers/:id/orders', path);
-  if (m) return <CustomerProfileScreen customerId={m.id} activeTab="orders" />;
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="orders" />;
   m = matchPath('/customers/:id/measurements', path);
-  if (m) return <CustomerProfileScreen customerId={m.id} activeTab="measurements" />;
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="measurements" />;
   m = matchPath('/customers/:id/payments', path);
-  if (m) return <CustomerProfileScreen customerId={m.id} activeTab="payments" />;
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="payments" />;
   m = matchPath('/customers/:id/alterations', path);
-  if (m) return <CustomerProfileScreen customerId={m.id} activeTab="alterations" />;
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="alterations" />;
+  m = matchPath('/customers/:id/appointments', path);
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="appointments" />;
+  m = matchPath('/customers/:id/history', path);
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="activity" />;
   m = matchPath('/customers/:id', path);
-  if (m) return <CustomerProfileScreen customerId={m.id} activeTab="overview" />;
+  if (m) return <CustomerProfileScreen customerId={m.id} initialTab="overview" />;
 
   // Measurements
   if (path === '/measurements') return <MeasurementListScreen />;

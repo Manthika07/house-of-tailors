@@ -319,6 +319,16 @@ db.exec(`
     value TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS customer_activity_log (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    activity_type TEXT NOT NULL,
+    description TEXT NOT NULL,
+    ref_no TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -367,6 +377,35 @@ const safeAlters = [
   "ALTER TABLE order_items ADD COLUMN fabric TEXT",
   "ALTER TABLE order_items ADD COLUMN color TEXT",
   "ALTER TABLE order_items ADD COLUMN notes TEXT",
+  "ALTER TABLE customers ADD COLUMN first_name TEXT",
+  "ALTER TABLE customers ADD COLUMN last_name TEXT",
+  "ALTER TABLE customers ADD COLUMN secondary_phone TEXT",
+  "ALTER TABLE customers ADD COLUMN whatsapp TEXT",
+  "ALTER TABLE customers ADD COLUMN preferred_contact TEXT DEFAULT 'Phone'",
+  "ALTER TABLE customers ADD COLUMN address_line2 TEXT",
+  "ALTER TABLE customers ADD COLUMN city TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE customers ADD COLUMN district TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE customers ADD COLUMN province TEXT DEFAULT 'Western'",
+  "ALTER TABLE customers ADD COLUMN postal_code TEXT",
+  "ALTER TABLE customers ADD COLUMN country TEXT DEFAULT 'Sri Lanka'",
+  "ALTER TABLE customers ADD COLUMN customer_type TEXT DEFAULT 'Returning'",
+  "ALTER TABLE customers ADD COLUMN preferred_categories TEXT",
+  "ALTER TABLE customers ADD COLUMN preferred_styles TEXT",
+  "ALTER TABLE customers ADD COLUMN preferred_fabric TEXT",
+  "ALTER TABLE customers ADD COLUMN preferred_colors TEXT",
+  "ALTER TABLE customers ADD COLUMN preferred_unit TEXT DEFAULT 'inches'",
+  "ALTER TABLE customers ADD COLUMN special_requirements TEXT",
+  "ALTER TABLE customers ADD COLUMN notes TEXT",
+  "ALTER TABLE customers ADD COLUMN source TEXT DEFAULT 'Walk-in'",
+  "ALTER TABLE customers ADD COLUMN assigned_staff TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE customers ADD COLUMN avatar_url TEXT",
+  "ALTER TABLE customers ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE customers ADD COLUMN archived_at TEXT",
+  "ALTER TABLE customers ADD COLUMN archived_by TEXT",
+  "ALTER TABLE customers ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE measurements ADD COLUMN bicep REAL",
+  "ALTER TABLE measurements ADD COLUMN wrist REAL",
+  "ALTER TABLE measurements ADD COLUMN is_default INTEGER DEFAULT 0",
 ];
 for (const sql of safeAlters) {
   try {
