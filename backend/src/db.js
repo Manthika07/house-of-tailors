@@ -238,7 +238,7 @@ db.exec(`
     requirements TEXT NOT NULL,
     charge REAL NOT NULL DEFAULT 0,
     deadline TEXT,
-    status TEXT CHECK (status IN ('Pending', 'In Progress', 'Completed')) NOT NULL DEFAULT 'Pending',
+    status TEXT NOT NULL DEFAULT 'Requested',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 

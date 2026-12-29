@@ -19,6 +19,63 @@ function logAltHistory(altId, action, note = '', actor = 'Sinethyaa K.') {
 
 function ensureAltSeeds() {
   try {
+    // Rebuild legacy alterations table if it still has the old rigid 3-status CHECK constraint
+    const tableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='alterations'").get()?.sql || '';
+    if (tableSql.includes("CHECK (status IN")) {
+      db.exec('PRAGMA foreign_keys = OFF;');
+      db.exec(`
+        CREATE TABLE alterations_new (
+          id TEXT PRIMARY KEY,
+          alteration_no TEXT UNIQUE NOT NULL,
+          order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+          assigned_tailor_id TEXT REFERENCES employees(id),
+          garment TEXT NOT NULL,
+          requirements TEXT NOT NULL,
+          charge REAL NOT NULL DEFAULT 0,
+          deadline TEXT,
+          status TEXT NOT NULL DEFAULT 'Requested',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          alteration_type TEXT DEFAULT 'Fitting Correction',
+          reason TEXT,
+          urgency TEXT DEFAULT 'Normal',
+          garment_condition TEXT DEFAULT 'Good',
+          assessment_result TEXT,
+          assessment_notes TEXT,
+          measurement_compare_json TEXT,
+          charge_type TEXT DEFAULT 'Chargeable',
+          labour_charge REAL DEFAULT 0,
+          material_charge REAL DEFAULT 0,
+          accessories_charge REAL DEFAULT 0,
+          other_charge REAL DEFAULT 0,
+          discount REAL DEFAULT 0,
+          tax REAL DEFAULT 0,
+          paid_amount REAL DEFAULT 0,
+          payment_status TEXT DEFAULT 'Unpaid',
+          approval_status TEXT DEFAULT 'Pending',
+          qc_status TEXT DEFAULT 'Pending',
+          qc_notes TEXT,
+          appointment_date TEXT,
+          appointment_time TEXT,
+          updated_at TEXT
+        );
+        INSERT INTO alterations_new (
+          id, alteration_no, order_id, assigned_tailor_id, garment, requirements, charge, deadline, status, created_at,
+          alteration_type, reason, urgency, garment_condition, assessment_result, assessment_notes, measurement_compare_json,
+          charge_type, labour_charge, material_charge, accessories_charge, other_charge, discount, tax, paid_amount,
+          payment_status, approval_status, qc_status, qc_notes, appointment_date, appointment_time, updated_at
+        )
+        SELECT
+          id, alteration_no, order_id, assigned_tailor_id, garment, requirements, charge, deadline, status, created_at,
+          alteration_type, reason, urgency, garment_condition, assessment_result, assessment_notes, measurement_compare_json,
+          charge_type, labour_charge, material_charge, accessories_charge, other_charge, discount, tax, paid_amount,
+          payment_status, approval_status, qc_status, qc_notes, appointment_date, appointment_time, updated_at
+        FROM alterations;
+        DROP TABLE alterations;
+        ALTER TABLE alterations_new RENAME TO alterations;
+      `);
+      db.exec('PRAGMA foreign_keys = ON;');
+    }
+
     db.prepare("UPDATE alterations SET alteration_type='Blouse Adjustment', labour_charge=1200, charge=1200, payment_status='Unpaid', approval_status='Approved', appointment_date='2027-01-02', appointment_time='11:00' WHERE id='alt_1' AND (labour_charge IS NULL OR labour_charge=0)").run();
 
     const cnt = db.prepare('SELECT COUNT(*) AS cnt FROM alterations').get().cnt;
