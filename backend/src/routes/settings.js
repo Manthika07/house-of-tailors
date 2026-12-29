@@ -203,10 +203,11 @@ router.put('/users/:id', requireAdmin, (req, res) => {
   const b = req.body || {};
 
   // Self-lockout / last-admin protection!
-  if (ex.id === req.user.id && (b.isActive === false || b.isActive === 0 || b.isLocked === true || b.isLocked === 1)) {
+  const currentUserId = req.user.sub || req.user.id;
+  if (ex.id === currentUserId && (b.isActive === false || b.isActive === 0 || b.isLocked === true || b.isLocked === 1)) {
     return res.status(400).json({ message: 'You cannot deactivate or lock your own active administrator account.' });
   }
-  if (b.role && ex.id === req.user.id && !['admin', 'administrator', 'super administrator'].includes(String(b.role).toLowerCase())) {
+  if (b.role && ex.id === currentUserId && !['admin', 'administrator', 'super administrator'].includes(String(b.role).toLowerCase())) {
     return res.status(400).json({ message: 'You cannot remove your own Administrator role.' });
   }
 
