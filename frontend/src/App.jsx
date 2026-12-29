@@ -29,12 +29,18 @@ import {
   CustomerOrdersScreen,
   CustomerPaymentsScreen,
 } from './modules/customers/CustomerSubScreens';
+import MeasurementDashboardScreen from './modules/measurements/MeasurementDashboardScreen';
+import { AllMeasurementsScreen, CustomerMeasurementProfilesScreen } from './modules/measurements/MeasurementListScreens';
+import MeasurementFormScreen from './modules/measurements/MeasurementFormScreen';
+import MeasurementDetailScreen from './modules/measurements/MeasurementDetailScreen';
 import {
-  MeasurementDetailScreen,
-  MeasurementFormScreen,
-  MeasurementListScreen,
+  ArchivedMeasurementsScreen,
+  MeasurementCompareScreen,
+  MeasurementHistoryScreen,
+  MeasurementSheetsScreen,
   MeasurementTemplatesScreen,
-} from './modules/MeasurementScreens';
+  TemplateFormScreen,
+} from './modules/measurements/MeasurementToolsScreens';
 import {
   DesignCatalogueScreen,
   DesignCategoriesScreen,
@@ -146,11 +152,21 @@ function AppRoutes({ user }) {
   m = matchPath('/customers/:id', path);
   if (m) return <CustomerProfileScreen customerId={m.id} initialTab="overview" />;
 
-  // Measurements
-  if (path === '/measurements') return <MeasurementListScreen />;
-  if (path === '/measurements/new') return <MeasurementFormScreen />;
+  // Measurements (Complete 15-Screen Module)
+  if (path === '/measurements/dashboard') return <MeasurementDashboardScreen />;
+  if (path === '/measurements') return <AllMeasurementsScreen />;
+  if (path === '/measurements/new' || path === '/measurements/create') return <MeasurementFormScreen />;
+  if (path === '/measurements/customers') return <CustomerMeasurementProfilesScreen />;
+  if (path === '/measurements/men') return <AllMeasurementsScreen genderFilter="Men" />;
+  if (path === '/measurements/women') return <AllMeasurementsScreen genderFilter="Women" />;
   if (path === '/measurements/templates') return <MeasurementTemplatesScreen />;
-  if (path === '/measurements/history') return <MeasurementListScreen isHistory />;
+  if (path === '/measurements/templates/new') return <TemplateFormScreen />;
+  m = matchPath('/measurements/templates/:id/edit', path);
+  if (m) return <TemplateFormScreen templateId={m.id} />;
+  if (path === '/measurements/history') return <MeasurementHistoryScreen />;
+  if (path === '/measurements/compare') return <MeasurementCompareScreen />;
+  if (path === '/measurements/sheets') return <MeasurementSheetsScreen />;
+  if (path === '/measurements/archived') return <ArchivedMeasurementsScreen />;
   m = matchPath('/measurements/:id/edit', path);
   if (m) return <MeasurementFormScreen measurementId={m.id} />;
   m = matchPath('/measurements/:id/print', path);

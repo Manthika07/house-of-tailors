@@ -329,6 +329,31 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS measurement_templates (
+    id TEXT PRIMARY KEY,
+    template_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    gender TEXT NOT NULL,
+    garment_type TEXT NOT NULL,
+    default_unit TEXT NOT NULL DEFAULT 'inches',
+    instructions TEXT,
+    fields_json TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS measurement_versions (
+    id TEXT PRIMARY KEY,
+    measurement_id TEXT NOT NULL REFERENCES measurements(id) ON DELETE CASCADE,
+    version_no INTEGER NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'inches',
+    values_json TEXT NOT NULL,
+    change_reason TEXT,
+    updated_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -406,6 +431,18 @@ const safeAlters = [
   "ALTER TABLE measurements ADD COLUMN bicep REAL",
   "ALTER TABLE measurements ADD COLUMN wrist REAL",
   "ALTER TABLE measurements ADD COLUMN is_default INTEGER DEFAULT 0",
+  "ALTER TABLE measurements ADD COLUMN measurement_code TEXT",
+  "ALTER TABLE measurements ADD COLUMN template_id TEXT",
+  "ALTER TABLE measurements ADD COLUMN values_json TEXT",
+  "ALTER TABLE measurements ADD COLUMN fit_preference TEXT DEFAULT 'Tailored Fit'",
+  "ALTER TABLE measurements ADD COLUMN posture_notes TEXT",
+  "ALTER TABLE measurements ADD COLUMN special_requirements TEXT",
+  "ALTER TABLE measurements ADD COLUMN status TEXT DEFAULT 'Active'",
+  "ALTER TABLE measurements ADD COLUMN current_version INTEGER DEFAULT 1",
+  "ALTER TABLE measurements ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE measurements ADD COLUMN archived_at TEXT",
+  "ALTER TABLE measurements ADD COLUMN archived_by TEXT",
+  "ALTER TABLE measurements ADD COLUMN archive_reason TEXT",
 ];
 for (const sql of safeAlters) {
   try {
