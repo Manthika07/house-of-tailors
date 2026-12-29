@@ -563,6 +563,258 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS supplier_categories (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    parent_category TEXT,
+    associated_material_types TEXT,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_materials (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    material_id TEXT REFERENCES materials(id) ON DELETE SET NULL,
+    supplier_product_code TEXT NOT NULL,
+    product_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    subcategory TEXT,
+    specifications TEXT,
+    colour TEXT,
+    unit TEXT NOT NULL DEFAULT 'meters',
+    unit_price REAL NOT NULL DEFAULT 0,
+    min_order_qty REAL NOT NULL DEFAULT 1,
+    lead_time_days INTEGER NOT NULL DEFAULT 7,
+    price_validity TEXT,
+    availability TEXT NOT NULL DEFAULT 'Available',
+    notes TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_price_history (
+    id TEXT PRIMARY KEY,
+    supplier_material_id TEXT NOT NULL REFERENCES supplier_materials(id) ON DELETE CASCADE,
+    supplier_id TEXT NOT NULL,
+    old_price REAL NOT NULL,
+    new_price REAL NOT NULL,
+    reason TEXT,
+    changed_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_goods_receipts (
+    id TEXT PRIMARY KEY,
+    grn_no TEXT UNIQUE NOT NULL,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+    purchase_order_id TEXT REFERENCES purchase_orders(id) ON DELETE SET NULL,
+    delivery_note_no TEXT,
+    supplier_invoice_ref TEXT,
+    received_date TEXT NOT NULL DEFAULT (date('now')),
+    received_by TEXT DEFAULT 'Sinethyaa K.',
+    location TEXT DEFAULT 'Main Store - Rack A',
+    inspection_status TEXT NOT NULL DEFAULT 'Pending',
+    status TEXT NOT NULL DEFAULT 'Draft',
+    notes TEXT,
+    confirmed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_goods_receipt_items (
+    id TEXT PRIMARY KEY,
+    grn_id TEXT NOT NULL REFERENCES supplier_goods_receipts(id) ON DELETE CASCADE,
+    material_id TEXT REFERENCES materials(id) ON DELETE SET NULL,
+    material_name TEXT NOT NULL,
+    unit TEXT DEFAULT 'meters',
+    ordered_qty REAL NOT NULL DEFAULT 0,
+    delivered_qty REAL NOT NULL DEFAULT 0,
+    accepted_qty REAL NOT NULL DEFAULT 0,
+    rejected_qty REAL NOT NULL DEFAULT 0,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    batch_no TEXT,
+    condition TEXT DEFAULT 'Good',
+    quality_result TEXT DEFAULT 'Passed',
+    notes TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_invoices (
+    id TEXT PRIMARY KEY,
+    internal_inv_no TEXT UNIQUE NOT NULL,
+    supplier_invoice_no TEXT NOT NULL,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+    purchase_order_id TEXT REFERENCES purchase_orders(id) ON DELETE SET NULL,
+    grn_id TEXT REFERENCES supplier_goods_receipts(id) ON DELETE SET NULL,
+    invoice_date TEXT NOT NULL DEFAULT (date('now')),
+    due_date TEXT,
+    items_json TEXT NOT NULL DEFAULT '[]',
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    additional_charges REAL NOT NULL DEFAULT 0,
+    total_amount REAL NOT NULL DEFAULT 0,
+    paid_amount REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    payment_status TEXT NOT NULL DEFAULT 'Unpaid',
+    variance_note TEXT,
+    notes TEXT,
+    approved_by TEXT,
+    approved_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_returns (
+    id TEXT PRIMARY KEY,
+    return_no TEXT UNIQUE NOT NULL,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+    grn_id TEXT REFERENCES supplier_goods_receipts(id) ON DELETE SET NULL,
+    material_id TEXT REFERENCES materials(id) ON DELETE SET NULL,
+    material_name TEXT NOT NULL,
+    quantity REAL NOT NULL DEFAULT 0,
+    unit TEXT DEFAULT 'meters',
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Requested',
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_evaluations (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    quality_score REAL NOT NULL,
+    delivery_score REAL NOT NULL,
+    pricing_score REAL NOT NULL,
+    communication_score REAL NOT NULL,
+    support_score REAL NOT NULL,
+    overall_score REAL NOT NULL,
+    notes TEXT,
+    evaluated_by TEXT DEFAULT 'Sinethyaa K.',
+    evaluated_date TEXT NOT NULL DEFAULT (date('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_documents (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    doc_type TEXT NOT NULL,
+    doc_name TEXT NOT NULL,
+    reference_no TEXT,
+    expiry_date TEXT,
+    status TEXT NOT NULL DEFAULT 'Verified',
+    uploaded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_activity_logs (
+    id TEXT PRIMARY KEY,
+    supplier_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    details TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_attendance (
+    id TEXT PRIMARY KEY,
+    employee_id TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    att_date TEXT NOT NULL,
+    shift TEXT DEFAULT 'Day Shift',
+    clock_in TEXT,
+    clock_out TEXT,
+    break_mins INTEGER NOT NULL DEFAULT 60,
+    working_hours REAL NOT NULL DEFAULT 0,
+    overtime_hours REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Present',
+    is_manual INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(employee_id, att_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_attendance_audit (
+    id TEXT PRIMARY KEY,
+    attendance_id TEXT NOT NULL,
+    employee_id TEXT NOT NULL,
+    field_changed TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    reason TEXT NOT NULL,
+    changed_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_leave_requests (
+    id TEXT PRIMARY KEY,
+    leave_no TEXT UNIQUE NOT NULL,
+    employee_id TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    leave_type TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    days_count REAL NOT NULL DEFAULT 1,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    decision_note TEXT,
+    decided_by TEXT,
+    decided_at TEXT,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_leave_balances (
+    id TEXT PRIMARY KEY,
+    employee_id TEXT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    year INTEGER NOT NULL,
+    leave_type TEXT NOT NULL,
+    entitlement REAL NOT NULL DEFAULT 0,
+    used REAL NOT NULL DEFAULT 0,
+    remaining REAL NOT NULL DEFAULT 0,
+    UNIQUE(employee_id, year, leave_type)
+  );
+
+  CREATE TABLE IF NOT EXISTS payroll_rules (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    rule_type TEXT NOT NULL,
+    rate_pct REAL NOT NULL DEFAULT 0,
+    fixed_amount REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 0,
+    description TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_payroll (
+    id TEXT PRIMARY KEY,
+    payroll_no TEXT UNIQUE NOT NULL,
+    employee_id TEXT NOT NULL REFERENCES employees(id),
+    salary_month TEXT NOT NULL,
+    basic_salary REAL NOT NULL DEFAULT 0,
+    allowances REAL NOT NULL DEFAULT 0,
+    overtime_pay REAL NOT NULL DEFAULT 0,
+    bonuses REAL NOT NULL DEFAULT 0,
+    deductions REAL NOT NULL DEFAULT 0,
+    deduction_breakdown_json TEXT DEFAULT '[]',
+    net_salary REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    payment_id TEXT REFERENCES payments(id) ON DELETE SET NULL,
+    paid_at TEXT,
+    approved_by TEXT,
+    approved_at TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(employee_id, salary_month)
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_activity_logs (
+    id TEXT PRIMARY KEY,
+    employee_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    details TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -1036,6 +1288,68 @@ const safeAlters = [
   "ALTER TABLE payments ADD COLUMN approved_by TEXT",
   "ALTER TABLE payments ADD COLUMN reversed_payment_id TEXT",
   "ALTER TABLE payments ADD COLUMN description TEXT",
+  "ALTER TABLE suppliers ADD COLUMN supplier_type TEXT DEFAULT 'Company'",
+  "ALTER TABLE suppliers ADD COLUMN trading_name TEXT",
+  "ALTER TABLE suppliers ADD COLUMN br_number TEXT",
+  "ALTER TABLE suppliers ADD COLUMN tax_id TEXT",
+  "ALTER TABLE suppliers ADD COLUMN website TEXT",
+  "ALTER TABLE suppliers ADD COLUMN designation TEXT",
+  "ALTER TABLE suppliers ADD COLUMN landline TEXT",
+  "ALTER TABLE suppliers ADD COLUMN whatsapp TEXT",
+  "ALTER TABLE suppliers ADD COLUMN city TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE suppliers ADD COLUMN district TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE suppliers ADD COLUMN province TEXT DEFAULT 'Western'",
+  "ALTER TABLE suppliers ADD COLUMN country TEXT DEFAULT 'Sri Lanka'",
+  "ALTER TABLE suppliers ADD COLUMN supply_categories TEXT",
+  "ALTER TABLE suppliers ADD COLUMN material_types TEXT",
+  "ALTER TABLE suppliers ADD COLUMN min_order_qty REAL DEFAULT 0",
+  "ALTER TABLE suppliers ADD COLUMN lead_time_days INTEGER DEFAULT 7",
+  "ALTER TABLE suppliers ADD COLUMN payment_terms TEXT DEFAULT 'Net 30'",
+  "ALTER TABLE suppliers ADD COLUMN credit_period_days INTEGER DEFAULT 30",
+  "ALTER TABLE suppliers ADD COLUMN credit_limit REAL DEFAULT 250000",
+  "ALTER TABLE suppliers ADD COLUMN currency TEXT DEFAULT 'LKR'",
+  "ALTER TABLE suppliers ADD COLUMN bank_name TEXT",
+  "ALTER TABLE suppliers ADD COLUMN bank_branch TEXT",
+  "ALTER TABLE suppliers ADD COLUMN bank_account_holder TEXT",
+  "ALTER TABLE suppliers ADD COLUMN bank_account_masked TEXT",
+  "ALTER TABLE suppliers ADD COLUMN bank_verified INTEGER DEFAULT 0",
+  "ALTER TABLE suppliers ADD COLUMN approval_status TEXT DEFAULT 'Approved'",
+  "ALTER TABLE suppliers ADD COLUMN is_preferred INTEGER DEFAULT 0",
+  "ALTER TABLE suppliers ADD COLUMN notes TEXT",
+  "ALTER TABLE suppliers ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE suppliers ADD COLUMN archived_at TEXT",
+  "ALTER TABLE suppliers ADD COLUMN archived_by TEXT",
+  "ALTER TABLE suppliers ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE employees ADD COLUMN department TEXT DEFAULT 'Tailoring'",
+  "ALTER TABLE employees ADD COLUMN employment_type TEXT DEFAULT 'Full-Time'",
+  "ALTER TABLE employees ADD COLUMN dob TEXT",
+  "ALTER TABLE employees ADD COLUMN gender TEXT",
+  "ALTER TABLE employees ADD COLUMN nic_masked TEXT",
+  "ALTER TABLE employees ADD COLUMN marital_status TEXT",
+  "ALTER TABLE employees ADD COLUMN emergency_contact TEXT",
+  "ALTER TABLE employees ADD COLUMN emergency_phone TEXT",
+  "ALTER TABLE employees ADD COLUMN address TEXT",
+  "ALTER TABLE employees ADD COLUMN city TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE employees ADD COLUMN district TEXT DEFAULT 'Colombo'",
+  "ALTER TABLE employees ADD COLUMN reporting_manager TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE employees ADD COLUMN contract_start TEXT",
+  "ALTER TABLE employees ADD COLUMN contract_end TEXT",
+  "ALTER TABLE employees ADD COLUMN probation_months INTEGER DEFAULT 3",
+  "ALTER TABLE employees ADD COLUMN salary_type TEXT DEFAULT 'Monthly'",
+  "ALTER TABLE employees ADD COLUMN allowances REAL DEFAULT 0",
+  "ALTER TABLE employees ADD COLUMN overtime_eligible INTEGER DEFAULT 1",
+  "ALTER TABLE employees ADD COLUMN payment_frequency TEXT DEFAULT 'Monthly'",
+  "ALTER TABLE employees ADD COLUMN payment_method TEXT DEFAULT 'Bank Transfer'",
+  "ALTER TABLE employees ADD COLUMN bank_name TEXT",
+  "ALTER TABLE employees ADD COLUMN bank_account_holder TEXT",
+  "ALTER TABLE employees ADD COLUMN bank_account_masked TEXT",
+  "ALTER TABLE employees ADD COLUMN experience_years REAL DEFAULT 0",
+  "ALTER TABLE employees ADD COLUMN education TEXT",
+  "ALTER TABLE employees ADD COLUMN certificates TEXT",
+  "ALTER TABLE employees ADD COLUMN garment_skills TEXT",
+  "ALTER TABLE employees ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE employees ADD COLUMN archived_at TEXT",
+  "ALTER TABLE employees ADD COLUMN archive_reason TEXT",
 ];
 for (const sql of safeAlters) {
   try {

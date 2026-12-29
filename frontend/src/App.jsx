@@ -130,14 +130,19 @@ import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsSc
 import { OutstandingPaymentsScreen, PaymentRefundDetailScreen, PaymentRefundsScreen, SupplierPaymentsScreen } from './modules/payments/OutstandingSupplierRefundScreens';
 import { PaymentMethodsScreen, PaymentReceiptDetailScreen, PaymentReceiptsScreen, PaymentReportsScreen, ReconciliationDetailScreen, ReconciliationScreen } from './modules/payments/ReceiptReconAdminScreens';
 import {
-  EmployeeFormScreen,
-  EmployeeListScreen,
   ExpenseDashboardScreen,
   ExpenseFormScreen,
   ExpenseListScreen,
-  SupplierFormScreen,
-  SupplierListScreen,
 } from './modules/DirectoryScreens';
+import EmployeeDashboardScreen from './modules/employees/EmployeeDashboardScreen';
+import { EmployeeFormScreen, EmployeeListScreen, EmployeeProfileScreen } from './modules/employees/EmployeeCoreScreens';
+import { AttendanceScreen, LeaveDetailScreen, LeaveScreen } from './modules/employees/AttendanceLeaveScreens';
+import { PayslipDetailScreen, SalariesScreen, TailorPerformanceDetailScreen, TailorPerformanceScreen } from './modules/employees/SalaryPerformanceScreens';
+import SupplierDashboardScreen from './modules/suppliers/SupplierDashboardScreen';
+import { AllSuppliersScreen, ArchivedSuppliersScreen, SupplierFormScreen, SupplierProfileScreen } from './modules/suppliers/SupplierCoreScreens';
+import { SupplierCategoriesScreen, SupplierMaterialDetailScreen, SupplierMaterialsScreen } from './modules/suppliers/SupplierCatalogScreens';
+import { GoodsReceivedScreen, SupplierInvoiceDetailScreen, SupplierInvoicesScreen, SupplierPOsScreen } from './modules/suppliers/SupplierProcurementScreens';
+import { SupplierHistoryScreen, SupplierPaymentsBridgeScreen, SupplierPerformanceScreen } from './modules/suppliers/SupplierAnalyticsScreens';
 import {
   AppointmentFormScreen,
   AppointmentListScreen,
@@ -376,18 +381,49 @@ function AppRoutes({ user }) {
   m = matchPath('/payments/:id', path);
   if (m) return <TransactionDetailScreen transactionId={m.id} />;
 
-  // Suppliers
-  if (path === '/suppliers') return <SupplierListScreen mode="list" />;
-  if (path === '/suppliers/new') return <SupplierFormScreen />;
-  if (path === '/suppliers/purchases') return <SupplierListScreen mode="purchases" />;
-  if (path === '/suppliers/payments') return <SupplierListScreen mode="payments" />;
+  // Suppliers (Complete 16-Route Module)
+  if (path === '/suppliers/dashboard' || path === '/suppliers/overview') return <SupplierDashboardScreen />;
+  if (path === '/suppliers') return <AllSuppliersScreen />;
+  if (path === '/suppliers/create' || path === '/suppliers/new') return <SupplierFormScreen />;
+  if (path === '/suppliers/categories') return <SupplierCategoriesScreen />;
+  if (path === '/suppliers/materials') return <SupplierMaterialsScreen />;
+  m = matchPath('/suppliers/materials/:id', path);
+  if (m) return <SupplierMaterialDetailScreen materialId={m.id} />;
+  if (path === '/suppliers/purchase-orders' || path === '/suppliers/purchases') return <SupplierPOsScreen />;
+  if (path === '/suppliers/goods-received') return <GoodsReceivedScreen />;
+  if (path === '/suppliers/invoices') return <SupplierInvoicesScreen />;
+  m = matchPath('/suppliers/invoices/:id', path);
+  if (m) return <SupplierInvoiceDetailScreen invoiceId={m.id} />;
+  if (path === '/suppliers/payments') return <SupplierPaymentsBridgeScreen />;
+  if (path === '/suppliers/performance') return <SupplierPerformanceScreen />;
+  if (path === '/suppliers/history') return <SupplierHistoryScreen />;
+  if (path === '/suppliers/archived') return <ArchivedSuppliersScreen />;
+  m = matchPath('/suppliers/:id/edit', path);
+  if (m) return <SupplierFormScreen supplierId={m.id} />;
+  m = matchPath('/suppliers/:id', path);
+  if (m) return <SupplierProfileScreen supplierId={m.id} />;
 
-  // Employees
-  if (path === '/employees') return <EmployeeListScreen mode="list" />;
-  if (path === '/employees/new') return <EmployeeFormScreen />;
-  if (path === '/employees/attendance') return <EmployeeListScreen mode="attendance" />;
-  if (path === '/employees/salaries') return <EmployeeListScreen mode="salaries" />;
-  if (path === '/employees/performance') return <EmployeeListScreen mode="performance" />;
+  // Employees (Complete 16-Route Module)
+  if (path === '/employees/dashboard' || path === '/employees/overview') return <EmployeeDashboardScreen />;
+  if (path === '/employees') return <EmployeeListScreen />;
+  if (path === '/employees/create' || path === '/employees/new') return <EmployeeFormScreen />;
+  if (path === '/employees/attendance' || path === '/employees/attendance/daily') return <AttendanceScreen mode="daily" />;
+  if (path === '/employees/attendance/monthly') return <AttendanceScreen mode="monthly" />;
+  if (path === '/employees/leave') return <LeaveScreen />;
+  if (path === '/employees/leave/create') return <LeaveScreen createMode />;
+  m = matchPath('/employees/leave/:id', path);
+  if (m) return <LeaveDetailScreen leaveId={m.id} />;
+  if (path === '/employees/salaries') return <SalariesScreen />;
+  if (path === '/employees/salaries/payroll') return <SalariesScreen payrollMode />;
+  m = matchPath('/employees/salaries/:id', path);
+  if (m) return <PayslipDetailScreen payrollId={m.id} />;
+  if (path === '/employees/tailor-performance' || path === '/employees/performance') return <TailorPerformanceScreen />;
+  m = matchPath('/employees/tailor-performance/:id', path);
+  if (m) return <TailorPerformanceDetailScreen employeeId={m.id} />;
+  m = matchPath('/employees/:id/edit', path);
+  if (m) return <EmployeeFormScreen employeeId={m.id} />;
+  m = matchPath('/employees/:id', path);
+  if (m) return <EmployeeProfileScreen employeeId={m.id} />;
 
   // Expenses
   if (path === '/expenses/overview') return <ExpenseDashboardScreen />;
