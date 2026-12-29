@@ -873,6 +873,55 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS saved_reports (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    data_source TEXT NOT NULL,
+    columns_json TEXT DEFAULT '[]',
+    filters_json TEXT DEFAULT '{}',
+    group_by TEXT,
+    sort_by TEXT,
+    aggregation TEXT DEFAULT 'sum',
+    chart_type TEXT DEFAULT 'bar',
+    owner TEXT DEFAULT 'Sinethyaa K.',
+    last_generated_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS report_schedules (
+    id TEXT PRIMARY KEY,
+    report_id TEXT NOT NULL,
+    report_name TEXT NOT NULL,
+    frequency TEXT NOT NULL DEFAULT 'Monthly',
+    format TEXT NOT NULL DEFAULT 'CSV',
+    recipients TEXT,
+    delivery_method TEXT NOT NULL DEFAULT 'In-App (Email Not Configured)',
+    next_run_date TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS report_export_history (
+    id TEXT PRIMARY KEY,
+    export_no TEXT UNIQUE NOT NULL,
+    report_id TEXT,
+    report_name TEXT NOT NULL,
+    file_format TEXT NOT NULL,
+    date_range TEXT,
+    row_count INTEGER DEFAULT 0,
+    requested_by TEXT DEFAULT 'Sinethyaa K.',
+    status TEXT NOT NULL DEFAULT 'Completed',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS report_favourites (
+    user_key TEXT NOT NULL,
+    report_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_key, report_id)
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),

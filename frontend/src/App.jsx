@@ -144,9 +144,11 @@ import { SupplierHistoryScreen, SupplierPaymentsBridgeScreen, SupplierPerformanc
 import {
   AppointmentFormScreen,
   AppointmentListScreen,
-  ReportsHubScreen,
   SettingsScreen,
 } from './modules/AdminReportScreens';
+import ReportsDashboardScreen from './modules/reports/ReportsDashboardScreen';
+import { ReportsHubScreen, ReportViewerScreen } from './modules/reports/ReportsHubAndViewer';
+import { CustomReportBuilderScreen, ExportHistoryScreen, FinancialSummaryScreen, ReportComparisonScreen, SavedReportsScreen, ScheduledReportsScreen } from './modules/reports/ReportsAdvancedScreens';
 
 function AppRoutes({ user }) {
   const { path } = useRouter();
@@ -439,12 +441,41 @@ function AppRoutes({ user }) {
   m = matchPath('/expenses/:id', path);
   if (m) return <ExpenseDetailScreen expenseId={m.id} />;
 
-  // Reports
-  if (path === '/reports') return <ReportsHubScreen section="hub" />;
-  if (path === '/reports/sales') return <ReportsHubScreen section="sales" />;
-  if (path === '/reports/profit-loss') return <ReportsHubScreen section="profit-loss" />;
-  if (path === '/reports/production') return <ReportsHubScreen section="production" />;
-  if (path === '/reports/inventory') return <ReportsHubScreen section="inventory" />;
+  // Reports & Analytics (All 20 Reports + BI Suite)
+  if (path === '/reports/dashboard') return <ReportsDashboardScreen />;
+  if (path === '/reports') return <ReportsHubScreen />;
+  if (path === '/reports/custom') return <CustomReportBuilderScreen />;
+  if (path === '/reports/saved') return <SavedReportsScreen />;
+  if (path === '/reports/scheduled') return <ScheduledReportsScreen />;
+  if (path === '/reports/exports') return <ExportHistoryScreen />;
+  if (path === '/reports/comparison') return <ReportComparisonScreen />;
+  if (path === '/reports/financial-summary') return <FinancialSummaryScreen />;
+  if (path === '/reports/operations') return <ReportViewerScreen reportId="production-summary" />;
+  if (path === '/reports/sales' || path === '/reports/sales/summary') return <ReportViewerScreen reportId="sales-summary" />;
+  if (path === '/reports/sales/category') return <ReportViewerScreen reportId="sales-category" />;
+  if (path === '/reports/sales/customer') return <ReportViewerScreen reportId="sales-customer" />;
+  if (path === '/reports/sales/daily') return <ReportViewerScreen reportId="sales-daily" />;
+  if (path === '/reports/sales/monthly') return <ReportViewerScreen reportId="sales-monthly" />;
+  if (path === '/reports/profit-loss') return <ReportViewerScreen reportId="profit-loss" />;
+  if (path === '/reports/expenses') return <ReportViewerScreen reportId="expense-summary" />;
+  if (path === '/reports/payments') return <ReportViewerScreen reportId="payment-collection" />;
+  if (path === '/reports/production' || path === '/reports/production/summary') return <ReportViewerScreen reportId="production-summary" />;
+  if (path === '/reports/production/tailor') return <ReportViewerScreen reportId="tailor-performance" />;
+  if (path === '/reports/production/stages') return <ReportViewerScreen reportId="production-stages" />;
+  if (path === '/reports/production/delays') return <ReportViewerScreen reportId="production-delays" />;
+  if (path === '/reports/production/quality') return <ReportViewerScreen reportId="production-quality" />;
+  if (path === '/reports/inventory' || path === '/reports/inventory/current-stock') return <ReportViewerScreen reportId="material-stock" />;
+  if (path === '/reports/inventory/valuation') return <ReportViewerScreen reportId="inventory-valuation" />;
+  if (path === '/reports/inventory/low-stock') return <ReportViewerScreen reportId="inventory-low-stock" />;
+  if (path === '/reports/inventory/consumption') return <ReportViewerScreen reportId="material-consumption" />;
+  if (path === '/reports/inventory/movements') return <ReportViewerScreen reportId="inventory-movements" />;
+  if (path === '/reports/inventory/purchases') return <ReportViewerScreen reportId="purchase-summary" />;
+  if (path === '/reports/customers') return <ReportViewerScreen reportId="customer-analysis" />;
+  if (path === '/reports/orders') return <ReportViewerScreen reportId="order-summary" />;
+  if (path === '/reports/delivery') return <ReportViewerScreen reportId="delivery-performance" />;
+  if (path === '/reports/employees') return <ReportViewerScreen reportId="employee-attendance" />;
+  m = matchPath('/reports/:reportId', path);
+  if (m) return <ReportViewerScreen reportId={m.reportId} />;
 
   // Appointments
   if (path === '/appointments/calendar') return <AppointmentListScreen isCalendar />;
