@@ -119,13 +119,16 @@ import {
   TailorWorkloadScreen,
 } from './modules/production/ProductionTrackingWorkloadScreens';
 import {
-  InvoiceDetailScreen,
-  InvoiceListScreen,
   PaymentDashboardScreen,
   PaymentFormScreen,
   PaymentListScreen,
-  PosTerminalScreen,
 } from './modules/BillingScreens';
+import PosDashboardScreen from './modules/pos/PosDashboardScreen';
+import PosTerminalScreen from './modules/pos/PosTerminalScreen';
+import { AllInvoicesScreen, EditDraftInvoiceScreen, InvoiceDetailScreen } from './modules/pos/PosInvoiceScreens';
+import { PaymentDetailScreen, PaymentsScreen } from './modules/pos/PosPaymentScreens';
+import { DiscountsScreen, RefundsScreen, TaxesScreen } from './modules/pos/PosAdminScreens';
+import { CashRegisterScreen, ReceiptsScreen, SalesHistoryScreen } from './modules/pos/PosRegisterHistoryScreens';
 import {
   EmployeeFormScreen,
   EmployeeListScreen,
@@ -324,13 +327,28 @@ function AppRoutes({ user }) {
   m = matchPath('/deliveries/:id', path);
   if (m) return <DeliveryDetailScreen deliveryId={m.id} />;
 
-  // POS & Billing
-  if (path === '/pos') return <PosTerminalScreen title="POS Terminal" />;
-  if (path === '/pos/new') return <PosTerminalScreen title="Create Invoice" />;
-  if (path === '/pos/invoices' || path === '/pos/history') return <InvoiceListScreen title="Invoice List & Billing History" />;
-  if (path === '/pos/refunds') return <InvoiceListScreen refundsOnly title="Refunds & Credit Notes" />;
+  // POS & Billing (Complete 11-Screen Module)
+  if (path === '/pos/dashboard' || path === '/pos/overview') return <PosDashboardScreen />;
+  if (path === '/pos' || path === '/pos/terminal' || path === '/pos/new') return <PosTerminalScreen />;
+  if (path === '/pos/invoices') return <AllInvoicesScreen />;
+  m = matchPath('/pos/invoices/:id/edit', path);
+  if (m) return <EditDraftInvoiceScreen invoiceId={m.id} />;
   m = matchPath('/pos/invoices/:id', path);
   if (m) return <InvoiceDetailScreen invoiceId={m.id} />;
+  if (path === '/pos/payments') return <PaymentsScreen />;
+  m = matchPath('/pos/payments/:id', path);
+  if (m) return <PaymentDetailScreen paymentId={m.id} />;
+  if (path === '/pos/discounts') return <DiscountsScreen />;
+  if (path === '/pos/discounts/create') return <DiscountsScreen createMode />;
+  if (path === '/pos/taxes') return <TaxesScreen />;
+  if (path === '/pos/taxes/create') return <TaxesScreen createMode />;
+  if (path === '/pos/refunds') return <RefundsScreen />;
+  if (path === '/pos/refunds/create') return <RefundsScreen createMode />;
+  if (path === '/pos/register') return <CashRegisterScreen mode="overview" />;
+  if (path === '/pos/register/open') return <CashRegisterScreen mode="open" />;
+  if (path === '/pos/register/close') return <CashRegisterScreen mode="close" />;
+  if (path === '/pos/history') return <SalesHistoryScreen />;
+  if (path === '/pos/receipts') return <ReceiptsScreen />;
 
   // Payments
   if (path === '/payments/overview') return <PaymentDashboardScreen />;
@@ -338,6 +356,8 @@ function AppRoutes({ user }) {
   if (path === '/payments/new') return <PaymentFormScreen />;
   if (path === '/payments/pending') return <PaymentListScreen mode="pending" />;
   if (path === '/payments/refunds') return <PaymentListScreen mode="refunds" />;
+  m = matchPath('/payments/:id', path);
+  if (m) return <PaymentDetailScreen paymentId={m.id} />;
 
   // Suppliers
   if (path === '/suppliers') return <SupplierListScreen mode="list" />;

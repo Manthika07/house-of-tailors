@@ -11,6 +11,7 @@ import materialsRoutes from './routes/materials.js';
 import productionRoutes from './routes/production.js';
 import alterationsRoutes from './routes/alterations.js';
 import deliveriesRoutes from './routes/deliveries.js';
+import posRoutes from './routes/pos.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -39,6 +40,7 @@ app.use('/api/materials', materialsRoutes);
 app.use('/api/production', productionRoutes);
 app.use('/api/alterations', alterationsRoutes);
 app.use('/api/deliveries', deliveriesRoutes);
+app.use('/api/pos', posRoutes);
 app.use('/api', apiRoutes);
 
 app.use((err, _req, res, _next) => {

@@ -265,7 +265,7 @@ db.exec(`
     tax REAL NOT NULL DEFAULT 0,
     grand_total REAL NOT NULL DEFAULT 0,
     paid_amount REAL NOT NULL DEFAULT 0,
-    status TEXT CHECK (status IN ('Unpaid', 'Partial', 'Paid', 'Refunded')) NOT NULL DEFAULT 'Unpaid',
+    status TEXT NOT NULL DEFAULT 'Unpaid',
     issued_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -276,10 +276,158 @@ db.exec(`
     invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL,
     customer_id TEXT REFERENCES customers(id),
     amount REAL NOT NULL,
-    payment_type TEXT CHECK (payment_type IN ('Advance', 'Partial', 'Final', 'Refund')) NOT NULL DEFAULT 'Advance',
-    method TEXT CHECK (method IN ('Cash', 'Card', 'Bank Transfer', 'Other')) NOT NULL DEFAULT 'Cash',
+    payment_type TEXT NOT NULL DEFAULT 'Advance',
+    method TEXT NOT NULL DEFAULT 'Cash',
     notes TEXT,
     paid_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_discounts (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    discount_type TEXT NOT NULL DEFAULT 'Percentage',
+    value REAL NOT NULL DEFAULT 0,
+    max_discount_amount REAL DEFAULT 0,
+    min_order_amount REAL DEFAULT 0,
+    applies_to TEXT DEFAULT 'All',
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    cashier_limit_pct REAL DEFAULT 10,
+    valid_from TEXT,
+    valid_to TEXT,
+    usage_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_taxes (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    rate REAL NOT NULL DEFAULT 0,
+    is_inclusive INTEGER NOT NULL DEFAULT 0,
+    applies_to TEXT DEFAULT 'All',
+    is_default INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_refunds (
+    id TEXT PRIMARY KEY,
+    refund_no TEXT UNIQUE NOT NULL,
+    invoice_id TEXT NOT NULL REFERENCES invoices(id),
+    customer_id TEXT REFERENCES customers(id),
+    original_payment_id TEXT REFERENCES payments(id),
+    refund_type TEXT NOT NULL DEFAULT 'Partial Refund',
+    amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL DEFAULT 'Cash',
+    reason TEXT NOT NULL,
+    items_json TEXT DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'Pending Approval',
+    requested_by TEXT DEFAULT 'Sinethyaa K.',
+    approved_by TEXT,
+    decision_note TEXT,
+    decided_at TEXT,
+    credit_note_id TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_credit_notes (
+    id TEXT PRIMARY KEY,
+    credit_note_no TEXT UNIQUE NOT NULL,
+    invoice_id TEXT NOT NULL REFERENCES invoices(id),
+    refund_id TEXT,
+    customer_id TEXT REFERENCES customers(id),
+    amount REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL,
+    items_json TEXT DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'Issued',
+    issued_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_registers (
+    id TEXT PRIMARY KEY,
+    register_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_register_shifts (
+    id TEXT PRIMARY KEY,
+    shift_no TEXT UNIQUE NOT NULL,
+    register_id TEXT REFERENCES pos_registers(id),
+    register_name TEXT NOT NULL,
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
+    opened_by TEXT NOT NULL,
+    opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+    opening_float REAL NOT NULL DEFAULT 0,
+    closed_by TEXT,
+    closed_at TEXT,
+    expected_cash REAL NOT NULL DEFAULT 0,
+    actual_cash REAL,
+    variance REAL,
+    cash_sales REAL NOT NULL DEFAULT 0,
+    card_sales REAL NOT NULL DEFAULT 0,
+    bank_sales REAL NOT NULL DEFAULT 0,
+    digital_sales REAL NOT NULL DEFAULT 0,
+    cash_in_total REAL NOT NULL DEFAULT 0,
+    cash_out_total REAL NOT NULL DEFAULT 0,
+    cash_refunds REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Open',
+    notes TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_cash_movements (
+    id TEXT PRIMARY KEY,
+    shift_id TEXT NOT NULL REFERENCES pos_register_shifts(id) ON DELETE CASCADE,
+    movement_type TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_held_sales (
+    id TEXT PRIMARY KEY,
+    hold_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT,
+    customer_name TEXT,
+    cart_json TEXT NOT NULL,
+    billing_json TEXT DEFAULT '{}',
+    notes TEXT,
+    held_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_receipts (
+    id TEXT PRIMARY KEY,
+    receipt_no TEXT UNIQUE NOT NULL,
+    invoice_id TEXT,
+    payment_id TEXT,
+    customer_id TEXT,
+    receipt_type TEXT NOT NULL DEFAULT 'Invoice',
+    amount REAL NOT NULL DEFAULT 0,
+    format TEXT DEFAULT 'Compact',
+    reprint_count INTEGER NOT NULL DEFAULT 0,
+    last_printed_at TEXT,
+    sent_to TEXT,
+    last_sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS pos_activity_log (
+    id TEXT PRIMARY KEY,
+    invoice_id TEXT,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    action TEXT NOT NULL,
+    details TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS expenses (
@@ -711,6 +859,37 @@ const safeAlters = [
   "ALTER TABLE alterations ADD COLUMN appointment_date TEXT",
   "ALTER TABLE alterations ADD COLUMN appointment_time TEXT",
   "ALTER TABLE alterations ADD COLUMN updated_at TEXT",
+  "ALTER TABLE invoices ADD COLUMN invoice_type TEXT DEFAULT 'POS Sale'",
+  "ALTER TABLE invoices ADD COLUMN invoice_status TEXT DEFAULT 'Issued'",
+  "ALTER TABLE invoices ADD COLUMN payment_status TEXT DEFAULT 'Unpaid'",
+  "ALTER TABLE invoices ADD COLUMN item_discount REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN invoice_discount REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN discount_rule_id TEXT",
+  "ALTER TABLE invoices ADD COLUMN discount_reason TEXT",
+  "ALTER TABLE invoices ADD COLUMN tax_rule_id TEXT",
+  "ALTER TABLE invoices ADD COLUMN tax_name_snapshot TEXT",
+  "ALTER TABLE invoices ADD COLUMN tax_rate_snapshot REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN tax_inclusive INTEGER DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN taxable_amount REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN delivery_charge REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN additional_charges REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN credit_total REAL DEFAULT 0",
+  "ALTER TABLE invoices ADD COLUMN cashier TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE invoices ADD COLUMN branch TEXT DEFAULT 'Colombo 07 - Flagship'",
+  "ALTER TABLE invoices ADD COLUMN notes TEXT",
+  "ALTER TABLE invoices ADD COLUMN due_date TEXT",
+  "ALTER TABLE invoices ADD COLUMN customization_json TEXT",
+  "ALTER TABLE invoices ADD COLUMN cancelled_reason TEXT",
+  "ALTER TABLE invoices ADD COLUMN cancelled_at TEXT",
+  "ALTER TABLE invoices ADD COLUMN cancelled_by TEXT",
+  "ALTER TABLE invoices ADD COLUMN updated_at TEXT",
+  "ALTER TABLE payments ADD COLUMN transaction_ref TEXT",
+  "ALTER TABLE payments ADD COLUMN status TEXT DEFAULT 'Completed'",
+  "ALTER TABLE payments ADD COLUMN shift_id TEXT",
+  "ALTER TABLE payments ADD COLUMN recorded_by TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE payments ADD COLUMN branch TEXT DEFAULT 'Colombo 07 - Flagship'",
+  "ALTER TABLE payments ADD COLUMN card_last4 TEXT",
+  "ALTER TABLE payments ADD COLUMN bank_name TEXT",
 ];
 for (const sql of safeAlters) {
   try {

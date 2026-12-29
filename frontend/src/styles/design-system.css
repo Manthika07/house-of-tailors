@@ -548,6 +548,10 @@ body {
   margin: 0 auto;
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
   .hot-sidebar,
   .hot-topbar,
@@ -555,6 +559,9 @@ body {
   .hot-footer,
   .no-print {
     display: none !important;
+  }
+  .print-only {
+    display: block !important;
   }
   .hot-shell,
   .hot-content {
