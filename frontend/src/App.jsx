@@ -82,10 +82,19 @@ import {
   DeliveryDashboardScreen,
   DeliveryFormScreen,
   DeliveryListScreen,
-  ProductionDashboardScreen,
-  ProductionDetailScreen,
-  ProductionListScreen,
 } from './modules/OperationsScreens';
+import ProductionDashboardScreen from './modules/production/ProductionDashboardScreen';
+import {
+  ProductionOrderDetailScreen,
+  ProductionOrderFormScreen,
+  ProductionOrdersScreen,
+} from './modules/production/ProductionOrdersScreens';
+import { AssignTailorScreen, ProductionScheduleScreen } from './modules/production/ProductionScheduleAssignScreens';
+import {
+  ProductionTrackingScreen,
+  TailorProfileScreen,
+  TailorWorkloadScreen,
+} from './modules/production/ProductionTrackingWorkloadScreens';
 import {
   InvoiceDetailScreen,
   InvoiceListScreen,
@@ -235,15 +244,24 @@ function AppRoutes({ user }) {
   m = matchPath('/materials/:id', path);
   if (m) return <MaterialDetailScreen materialId={m.id} />;
 
-  // Production
-  if (path === '/production/overview') return <ProductionDashboardScreen />;
-  if (path === '/production') return <ProductionListScreen mode="list" />;
-  if (path === '/production/schedule') return <ProductionListScreen mode="schedule" />;
-  if (path === '/production/assign') return <ProductionListScreen mode="assign" />;
-  if (path === '/production/tracking') return <ProductionListScreen mode="tracking" />;
-  if (path === '/production/workload') return <ProductionListScreen mode="workload" />;
+  // Production (Complete 11-Screen Module)
+  if (path === '/production/dashboard' || path === '/production/overview') return <ProductionDashboardScreen />;
+  if (path === '/production' || path === '/production/orders') return <ProductionOrdersScreen />;
+  if (path === '/production/orders/create') return <ProductionOrderFormScreen />;
+  m = matchPath('/production/orders/:id/edit', path);
+  if (m) return <ProductionOrderFormScreen productionId={m.id} />;
+  m = matchPath('/production/orders/:id', path);
+  if (m) return <ProductionOrderDetailScreen productionId={m.id} />;
+  if (path === '/production/schedule') return <ProductionScheduleScreen />;
+  if (path === '/production/assign-tailor' || path === '/production/assign') return <AssignTailorScreen />;
+  if (path === '/production/tracking') return <ProductionTrackingScreen />;
+  m = matchPath('/production/tracking/:id', path);
+  if (m) return <ProductionTrackingScreen productionId={m.id} />;
+  if (path === '/production/workload') return <TailorWorkloadScreen />;
+  m = matchPath('/production/workload/:employeeId', path);
+  if (m) return <TailorProfileScreen employeeId={m.employeeId} />;
   m = matchPath('/production/:id', path);
-  if (m) return <ProductionDetailScreen productionId={m.id} />;
+  if (m) return <ProductionOrderDetailScreen productionId={m.id} />;
 
   // Alterations
   if (path === '/alterations') return <AlterationListScreen />;

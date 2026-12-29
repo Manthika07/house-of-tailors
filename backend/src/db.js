@@ -441,6 +441,46 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS production_stages (
+    id TEXT PRIMARY KEY,
+    production_id TEXT NOT NULL REFERENCES production_tasks(id) ON DELETE CASCADE,
+    stage_order INTEGER NOT NULL,
+    stage_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    assigned_employee TEXT,
+    started_at TEXT,
+    completed_at TEXT,
+    estimated_hours REAL DEFAULT 4,
+    actual_hours REAL DEFAULT 0,
+    notes TEXT,
+    delay_reason TEXT,
+    approval_by TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS production_assignments (
+    id TEXT PRIMARY KEY,
+    production_id TEXT NOT NULL REFERENCES production_tasks(id) ON DELETE CASCADE,
+    tailor_id TEXT REFERENCES employees(id),
+    tailor_name TEXT NOT NULL,
+    department TEXT DEFAULT 'Stitching',
+    estimated_hours REAL DEFAULT 8,
+    instructions TEXT,
+    assigned_by TEXT DEFAULT 'Sinethyaa K.',
+    is_current INTEGER NOT NULL DEFAULT 1,
+    assigned_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS production_rework (
+    id TEXT PRIMARY KEY,
+    production_id TEXT NOT NULL REFERENCES production_tasks(id) ON DELETE CASCADE,
+    failed_stage TEXT NOT NULL,
+    return_to_stage TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    reported_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -569,6 +609,21 @@ const safeAlters = [
   "ALTER TABLE stock_movements ADD COLUMN tailor_name TEXT",
   "ALTER TABLE stock_movements ADD COLUMN supplier_name TEXT",
   "ALTER TABLE stock_movements ADD COLUMN po_number TEXT",
+  "ALTER TABLE production_tasks ADD COLUMN current_stage TEXT DEFAULT 'Order Preparation'",
+  "ALTER TABLE production_tasks ADD COLUMN status TEXT DEFAULT 'In Progress'",
+  "ALTER TABLE production_tasks ADD COLUMN priority TEXT DEFAULT 'Normal'",
+  "ALTER TABLE production_tasks ADD COLUMN department TEXT DEFAULT 'Tailoring Floor'",
+  "ALTER TABLE production_tasks ADD COLUMN garment_name TEXT",
+  "ALTER TABLE production_tasks ADD COLUMN quantity INTEGER DEFAULT 1",
+  "ALTER TABLE production_tasks ADD COLUMN estimated_hours REAL DEFAULT 12",
+  "ALTER TABLE production_tasks ADD COLUMN qc_status TEXT DEFAULT 'Pending'",
+  "ALTER TABLE production_tasks ADD COLUMN qc_checklist_json TEXT",
+  "ALTER TABLE production_tasks ADD COLUMN material_reqs_json TEXT",
+  "ALTER TABLE production_tasks ADD COLUMN rework_count INTEGER DEFAULT 0",
+  "ALTER TABLE production_tasks ADD COLUMN completed_at TEXT",
+  "ALTER TABLE employees ADD COLUMN specialization TEXT DEFAULT 'Bespoke Suits'",
+  "ALTER TABLE employees ADD COLUMN skill_level TEXT DEFAULT 'Senior'",
+  "ALTER TABLE employees ADD COLUMN weekly_capacity_hours REAL DEFAULT 40",
 ];
 for (const sql of safeAlters) {
   try {
