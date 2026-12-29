@@ -124,6 +124,7 @@ import { AllInvoicesScreen, EditDraftInvoiceScreen, InvoiceDetailScreen } from '
 import { PaymentDetailScreen, PaymentsScreen } from './modules/pos/PosPaymentScreens';
 import { DiscountsScreen, RefundsScreen, TaxesScreen } from './modules/pos/PosAdminScreens';
 import { CashRegisterScreen, ReceiptsScreen, SalesHistoryScreen } from './modules/pos/PosRegisterHistoryScreens';
+import { PosHeldSalesScreen, PosShiftsScreen, PosSplitCheckoutScreen } from './modules/pos/PosAdvancedScreens';
 import PaymentDashboardScreen from './modules/payments/PaymentDashboardScreen';
 import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments/PaymentLedgerScreens';
 import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
@@ -353,6 +354,10 @@ function AppRoutes({ user }) {
   if (path === '/pos/register') return <CashRegisterScreen mode="overview" />;
   if (path === '/pos/register/open') return <CashRegisterScreen mode="open" />;
   if (path === '/pos/register/close') return <CashRegisterScreen mode="close" />;
+  if (path === '/pos/held-sales') return <PosHeldSalesScreen />;
+  m = matchPath('/pos/checkout/:id', path);
+  if (m) return <PosSplitCheckoutScreen invoiceId={m.id} />;
+  if (path === '/pos/shifts') return <PosShiftsScreen />;
   if (path === '/pos/history') return <SalesHistoryScreen />;
   if (path === '/pos/receipts') return <ReceiptsScreen />;
 

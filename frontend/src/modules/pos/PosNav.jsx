@@ -8,11 +8,13 @@ export const POS_NAV_ITEMS = [
   { label: 'POS Dashboard', path: '/pos/dashboard' },
   { label: 'POS Terminal', path: '/pos/terminal' },
   { label: 'All Invoices', path: '/pos/invoices' },
+  { label: 'Held Sales', path: '/pos/held-sales' },
   { label: 'Payments', path: '/pos/payments' },
   { label: 'Discounts', path: '/pos/discounts' },
   { label: 'Tax Config', path: '/pos/taxes' },
   { label: 'Refunds', path: '/pos/refunds' },
   { label: 'Cash Register', path: '/pos/register' },
+  { label: 'Shifts', path: '/pos/shifts' },
   { label: 'Sales History', path: '/pos/history' },
   { label: 'Receipts', path: '/pos/receipts' },
 ];
@@ -22,7 +24,7 @@ export default function PosNav() {
   const isActive = (p) => {
     if (p === '/pos/dashboard') return path === '/pos/dashboard' || path === '/pos/overview';
     if (p === '/pos/terminal') return path === '/pos' || path === '/pos/terminal' || path === '/pos/new';
-    if (p === '/pos/invoices') return path === '/pos/invoices' || path.startsWith('/pos/invoices/');
+    if (p === '/pos/invoices') return path === '/pos/invoices' || path.startsWith('/pos/invoices/') || path.startsWith('/pos/checkout/');
     if (p === '/pos/payments') return path === '/pos/payments' || path.startsWith('/pos/payments/');
     return path === p || path.startsWith(`${p}/`);
   };

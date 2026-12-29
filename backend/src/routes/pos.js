@@ -1367,4 +1367,203 @@ router.post('/receipts/:id/mark-sent', (req, res) => {
   res.json({ receipt: db.prepare('SELECT * FROM pos_receipts WHERE id = ?').get(r.id) });
 });
 
+// =========================================================================
+// 11. ADVANCED POS: CUSTOMER PREVIEW, BESPOKE ORDER & SPLIT CHECKOUT
+// =========================================================================
+router.get('/customer-preview/:customerId', (req, res) => {
+  const cid = req.params.customerId;
+  const customer = db.prepare('SELECT id, customer_code, full_name, phone, email, address, gender, loyalty_points, customer_type, preferences FROM customers WHERE id = ?').get(cid);
+  if (!customer) return res.status(404).json({ message: 'Customer not found.' });
+
+  const orders = db.prepare('SELECT id, order_no, garment_type, due_date, total_amount, advance_paid, status FROM orders WHERE customer_id = ? AND COALESCE(is_archived,0) = 0 ORDER BY created_at DESC LIMIT 5').all(cid);
+  const measurements = db.prepare('SELECT id, profile_name, garment_type, unit, measured_date FROM measurements WHERE customer_id = ? AND COALESCE(is_archived,0) = 0 ORDER BY updated_at DESC LIMIT 6').all(cid);
+  const invoices = db.prepare("SELECT grand_total, paid_amount, COALESCE(credit_total,0) AS credit_total FROM invoices WHERE customer_id = ? AND COALESCE(invoice_status,'Issued') NOT IN ('Draft','Cancelled')").all(cid);
+  const totalSpent = r2(invoices.reduce((s, i) => s + Number(i.grand_total || 0), 0));
+  const outstandingBalance = r2(invoices.reduce((s, i) => s + Math.max(0, Number(i.grand_total || 0) - Number(i.credit_total || 0) - Number(i.paid_amount || 0)), 0));
+  const availableAdvances = db.prepare('SELECT id, advance_no, available_amount, original_amount, method FROM customer_advances WHERE customer_id = ? AND available_amount > 0').all(cid);
+  const advanceTotal = r2(availableAdvances.reduce((s, a) => s + Number(a.available_amount || 0), 0));
+
+  res.json({
+    customer,
+    stats: { orderCount: orders.length, totalSpent, outstandingBalance, advanceTotal },
+    orders,
+    measurements,
+    availableAdvances,
+  });
+});
+
+router.post('/bespoke-order', (req, res) => {
+  const b = req.body || {};
+  if (!b.customerId || !b.garmentType || !b.dueDate) {
+    return res.status(400).json({ message: 'Customer, garment type, and expected completion date are required.' });
+  }
+  const price = r2(b.price || 0);
+  if (price <= 0) return res.status(400).json({ message: 'Garment price must be greater than zero.' });
+
+  const id = uid('ord');
+  const orderNo = getNextNumber(`HOT-${new Date().getFullYear()}-`, 'orders', 'order_no');
+  const qty = Math.max(1, Number(b.quantity || 1));
+  const total = r2(price * qty);
+  const customNote = [
+    b.fit ? `Fit: ${b.fit}` : '',
+    b.lapel ? `Lapel/Collar: ${b.lapel}` : '',
+    b.cuff ? `Cuff/Buttons: ${b.cuff}` : '',
+    b.lining ? `Lining/Detail: ${b.lining}` : '',
+    b.instructions || '',
+  ].filter(Boolean).join(' • ');
+
+  db.prepare(`
+    INSERT INTO orders (
+      id, order_no, customer_id, design_id, measurement_id, garment_category, garment_type,
+      fabric, color, quantity, order_date, due_date, priority, status, total_amount, advance_paid,
+      order_type, order_source, notes, production_instructions
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, date('now'), ?, ?, 'Confirmed', ?, 0, 'Bespoke POS Order', 'POS Terminal', ?, ?)
+  `).run(
+    id, orderNo, b.customerId, b.designId || null, b.measurementId || null,
+    b.garmentCategory || 'For Him', b.garmentType, b.fabric || '', b.color || '',
+    qty, b.dueDate, b.priority || 'Normal', total, customNote, customNote
+  );
+
+  // Create linked Production Task automatically
+  const prdId = uid('prd');
+  const prdCode = getNextNumber(`PRD-${new Date().getFullYear()}-`, 'production_tasks', 'production_code');
+  db.prepare(`
+    INSERT INTO production_tasks (id, production_code, order_id, stage, progress_pct, expected_date, notes)
+    VALUES (?, ?, ?, 'Order Confirmation', 15, ?, ?)
+  `).run(prdId, prdCode, id, b.dueDate, `From POS Bespoke Order ${orderNo}: ${customNote}`);
+
+  logAudit(req.user.username, 'POS Bespoke Order', 'Orders', `${orderNo} — ${b.garmentType} (${total})`);
+  res.status(201).json({
+    order: db.prepare('SELECT * FROM orders WHERE id = ?').get(id),
+    productionCode: prdCode,
+    cartItem: {
+      code: orderNo,
+      name: `${b.garmentType} (Bespoke)`,
+      category: b.garmentCategory || 'Bespoke',
+      price,
+      qty,
+      discount: 0,
+      notes: `${b.fabric || ''} ${b.color || ''} ${customNote}`.trim(),
+      orderId: id,
+      designId: b.designId || null,
+      isCustom: true,
+    },
+  });
+});
+
+// Atomic multi-method split payment checkout against an invoice!
+router.post('/invoices/:id/checkout-split', (req, res) => {
+  const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id);
+  if (!inv) return res.status(404).json({ message: 'Invoice not found.' });
+  if (inv.invoice_status === 'Cancelled') return res.status(400).json({ message: 'Cannot pay a cancelled invoice.' });
+
+  const b = req.body || {};
+  const legs = Array.isArray(b.payments) ? b.payments.filter((p) => Number(p.amount) > 0) : [];
+  const advanceApp = b.applyAdvance || null;
+  if (legs.length === 0 && !(advanceApp && Number(advanceApp.amount) > 0)) {
+    return res.status(400).json({ message: 'Add at least one payment method or advance allocation.' });
+  }
+
+  // Pre-check duplicate transactionRef across all split legs
+  for (const leg of legs) {
+    const ref = String(leg.transactionRef || '').trim();
+    if (ref) {
+      const dup = db.prepare('SELECT receipt_no FROM payments WHERE transaction_ref = ?').get(ref);
+      if (dup) return res.status(409).json({ message: `Duplicate payment reference "${ref}" already recorded under ${dup.receipt_no}.` });
+    }
+  }
+
+  const actor = req.user.fullName || req.user.username || 'Sinethyaa K.';
+  const openShift = db.prepare("SELECT id FROM pos_register_shifts WHERE status = 'Open' ORDER BY opened_at DESC LIMIT 1").get();
+  const recorded = [];
+
+  // 1) Issue draft invoice if still draft
+  if (inv.invoice_status === 'Draft') {
+    db.prepare("UPDATE invoices SET invoice_status = 'Issued', updated_at = datetime('now') WHERE id = ?").run(inv.id);
+  }
+
+  // 2) Apply existing customer advance if selected
+  if (advanceApp && advanceApp.advanceId && Number(advanceApp.amount) > 0) {
+    const adv = db.prepare('SELECT * FROM customer_advances WHERE id = ? AND customer_id = ?').get(advanceApp.advanceId, inv.customer_id);
+    if (!adv) return res.status(404).json({ message: 'Selected customer advance not found.' });
+    const appAmt = r2(Math.min(Number(advanceApp.amount), Number(adv.available_amount || 0)));
+    if (appAmt > 0) {
+      db.prepare(`
+        INSERT INTO payment_allocations (id, payment_id, target_type, target_id, invoice_id, order_id, amount, notes, allocated_by)
+        VALUES (?, ?, 'Invoice', ?, ?, ?, ?, ?, ?)
+      `).run(uid('pal'), adv.payment_id, inv.id, inv.id, inv.order_id, appAmt, `Applied at POS checkout (${adv.advance_no})`, actor);
+      const nextAlloc = r2(Number(adv.allocated_amount || 0) + appAmt);
+      const nextAvail = r2(Math.max(0, Number(adv.original_amount || 0) - nextAlloc - Number(adv.refunded_amount || 0)));
+      db.prepare("UPDATE customer_advances SET allocated_amount=?, available_amount=?, status=?, updated_at=datetime('now') WHERE id=?")
+        .run(nextAlloc, nextAvail, nextAvail === 0 ? 'Allocated' : 'Partially Allocated', adv.id);
+      logPosActivity(inv.id, 'Advance Applied', adv.id, 'Advance Applied', `${adv.advance_no} — LKR ${appAmt.toLocaleString()}`, actor);
+    }
+  }
+
+  // 3) Insert each split payment leg into central `payments` ledger
+  const mapAcc = (m) => {
+    const s = String(m || '').toLowerCase();
+    if (s === 'cash') return 'acc_cash';
+    if (s.includes('bank') || s.includes('cheque')) return 'acc_bank';
+    if (s.includes('card')) return 'acc_card';
+    return 'acc_digital';
+  };
+
+  for (const leg of legs) {
+    const amt = r2(leg.amount);
+    const payId = uid('pay');
+    const txCode = getNextNumber(`TXN-${new Date().getFullYear()}-`, 'payments', 'tx_code');
+    const rcpNo = getNextNumber(`RCP-${new Date().getFullYear()}-`, 'payments', 'receipt_no');
+    const method = leg.method || 'Cash';
+    const ref = String(leg.transactionRef || '').trim() || null;
+
+    db.prepare(`
+      INSERT INTO payments (
+        id, tx_code, receipt_no, order_id, invoice_id, customer_id, amount, payment_type, direction,
+        method, account_id, notes, description, transaction_ref, status, shift_id, recorded_by, branch, card_last4, allocated_amount
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Incoming', ?, ?, ?, ?, ?, 'Confirmed', ?, ?, ?, ?, ?)
+    `).run(
+      payId, txCode, rcpNo, inv.order_id, inv.id, inv.customer_id, amt,
+      amt >= Number(inv.grand_total) ? 'Final' : 'Partial',
+      method, mapAcc(method), leg.notes || 'POS split checkout', `POS Split Checkout (${inv.invoice_no})`,
+      ref, openShift?.id || null, actor, inv.branch || 'No. 195, High-Level Road, Nugegoda',
+      leg.cardLast4 ? String(leg.cardLast4).slice(-4) : null, amt
+    );
+
+    db.prepare(`
+      INSERT INTO payment_allocations (id, payment_id, target_type, target_id, invoice_id, order_id, amount, notes, allocated_by)
+      VALUES (?, ?, 'Invoice', ?, ?, ?, ?, 'POS split checkout', ?)
+    `).run(uid('pal'), payId, inv.id, inv.id, inv.order_id, amt, actor);
+
+    db.prepare(`
+      INSERT OR IGNORE INTO pos_receipts (id, receipt_no, invoice_id, payment_id, customer_id, receipt_type, amount, format)
+      VALUES (?, ?, ?, ?, ?, 'Payment', ?, 'Compact')
+    `).run(uid('rcp'), rcpNo, inv.id, payId, inv.customer_id, amt);
+
+    if (inv.order_id) {
+      db.prepare('UPDATE orders SET advance_paid = advance_paid + ? WHERE id = ?').run(amt, inv.order_id);
+    }
+    recorded.push(db.prepare('SELECT * FROM payments WHERE id = ?').get(payId));
+    logPosActivity(inv.id, 'Payment', payId, 'Split Payment Recorded', `${rcpNo} — ${method} LKR ${amt.toLocaleString()}`, actor);
+  }
+
+  // Recompute invoice totals strictly including direct + allocated payments
+  const updatedInv = refreshInvoiceFinancials(inv.id);
+  const allocSum = db.prepare(`
+    SELECT COALESCE(SUM(pa.amount),0) AS s FROM payment_allocations pa
+    JOIN payments p ON p.id = pa.payment_id
+    WHERE pa.invoice_id = ? AND p.status NOT IN ('Reversed','Failed','Pending')
+  `).get(inv.id).s;
+  const creditSum = Number(updatedInv.credit_total || 0);
+  const netPaid = r2(Math.max(Number(updatedInv.paid_amount || 0), Number(allocSum || 0)));
+  const netDue = r2(Math.max(0, Number(updatedInv.grand_total || 0) - creditSum));
+  const payStatus = netPaid > netDue && netDue > 0 ? 'Overpaid' : netPaid >= netDue && netDue > 0 ? 'Paid' : netPaid > 0 ? 'Partial' : 'Unpaid';
+  db.prepare("UPDATE invoices SET paid_amount=?, payment_status=?, status=? WHERE id=?").run(netPaid, payStatus, payStatus === 'Overpaid' ? 'Paid' : payStatus, inv.id);
+
+  res.status(201).json({
+    invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id),
+    payments: recorded,
+  });
+});
+
 export default router;
