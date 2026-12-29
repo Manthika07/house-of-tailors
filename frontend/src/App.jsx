@@ -141,7 +141,9 @@ import { AllSuppliersScreen, ArchivedSuppliersScreen, SupplierFormScreen, Suppli
 import { SupplierCategoriesScreen, SupplierMaterialDetailScreen, SupplierMaterialsScreen } from './modules/suppliers/SupplierCatalogScreens';
 import { GoodsReceivedScreen, SupplierInvoiceDetailScreen, SupplierInvoicesScreen, SupplierPOsScreen } from './modules/suppliers/SupplierProcurementScreens';
 import { SupplierHistoryScreen, SupplierPaymentsBridgeScreen, SupplierPerformanceScreen } from './modules/suppliers/SupplierAnalyticsScreens';
-import { SettingsScreen } from './modules/AdminReportScreens';
+import SettingsDashboardScreen from './modules/settings/SettingsDashboardScreen';
+import { CompanyProfileScreen, GeneralSettingsScreen, InvoicePaymentSettingsScreen, NotificationsSettingsScreen, SystemConfigScreen } from './modules/settings/SettingsConfigScreens';
+import { AuditLogsScreen, BackupRestoreScreen, BranchesScreen, RolesRbacScreen, UserManagementScreen } from './modules/settings/SettingsAdminScreens';
 import AppointmentDashboardScreen from './modules/appointments/AppointmentDashboardScreen';
 import { AppointmentCalendarScreen, AppointmentDetailScreen, AppointmentFormScreen, AppointmentListScreen } from './modules/appointments/AppointmentCoreScreens';
 import { AppointmentHistoryScreen, AppointmentRemindersScreen, CustomerAppointmentsMgmtScreen, StaffAvailabilityScreen } from './modules/appointments/AppointmentOpsScreens';
@@ -492,14 +494,18 @@ function AppRoutes({ user }) {
   m = matchPath('/appointments/:id', path);
   if (m) return <AppointmentDetailScreen appointmentId={m.id} />;
 
-  // Settings
-  if (path === '/settings') return <SettingsScreen section="company" />;
-  if (path === '/settings/users') return <SettingsScreen section="users" />;
-  if (path === '/settings/roles') return <SettingsScreen section="roles" />;
-  if (path === '/settings/branches') return <SettingsScreen section="branches" />;
-  if (path === '/settings/billing') return <SettingsScreen section="billing" />;
-  if (path === '/settings/audit') return <SettingsScreen section="audit" />;
-  if (path === '/settings/backup') return <SettingsScreen section="backup" />;
+  // Settings & Administration (Complete 11-Route Module)
+  if (path === '/settings') return <SettingsDashboardScreen />;
+  if (path === '/settings/company') return <CompanyProfileScreen />;
+  if (path === '/settings/users') return <UserManagementScreen />;
+  if (path === '/settings/roles') return <RolesRbacScreen />;
+  if (path === '/settings/branches') return <BranchesScreen />;
+  if (path === '/settings/invoice-payment' || path === '/settings/billing') return <InvoicePaymentSettingsScreen />;
+  if (path === '/settings/audit-logs' || path === '/settings/audit') return <AuditLogsScreen />;
+  if (path === '/settings/backup-restore' || path === '/settings/backup') return <BackupRestoreScreen />;
+  if (path === '/settings/general') return <GeneralSettingsScreen />;
+  if (path === '/settings/notifications') return <NotificationsSettingsScreen />;
+  if (path === '/settings/system') return <SystemConfigScreen />;
 
   return <DashboardOverviewScreen user={user} />;
 }

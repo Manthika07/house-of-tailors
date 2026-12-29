@@ -967,6 +967,42 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS rbac_roles (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    permissions_json TEXT NOT NULL DEFAULT '{}',
+    is_system INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS system_backups (
+    id TEXT PRIMARY KEY,
+    backup_no TEXT UNIQUE NOT NULL,
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_size_bytes INTEGER NOT NULL DEFAULT 0,
+    checksum_sha256 TEXT NOT NULL,
+    integrity_status TEXT NOT NULL DEFAULT 'Verified',
+    backup_type TEXT NOT NULL DEFAULT 'Manual',
+    status TEXT NOT NULL DEFAULT 'Completed',
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS notification_configs (
+    id TEXT PRIMARY KEY,
+    event_key TEXT UNIQUE NOT NULL,
+    event_label TEXT NOT NULL,
+    in_app_enabled INTEGER NOT NULL DEFAULT 1,
+    email_enabled INTEGER NOT NULL DEFAULT 0,
+    sms_enabled INTEGER NOT NULL DEFAULT 0,
+    whatsapp_enabled INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -1529,6 +1565,19 @@ const safeAlters = [
   "ALTER TABLE expenses ADD COLUMN archived_by TEXT",
   "ALTER TABLE expenses ADD COLUMN archive_reason TEXT",
   "ALTER TABLE expenses ADD COLUMN updated_at TEXT",
+  "ALTER TABLE users ADD COLUMN phone TEXT",
+  "ALTER TABLE users ADD COLUMN employee_id TEXT",
+  "ALTER TABLE users ADD COLUMN is_locked INTEGER DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN force_password_change INTEGER DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN last_login_at TEXT",
+  "ALTER TABLE branches ADD COLUMN branch_code TEXT",
+  "ALTER TABLE branches ADD COLUMN branch_type TEXT DEFAULT 'Retail & Workshop'",
+  "ALTER TABLE branches ADD COLUMN email TEXT",
+  "ALTER TABLE branches ADD COLUMN manager_name TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE branches ADD COLUMN opening_hours TEXT DEFAULT '09:00 - 18:30'",
+  "ALTER TABLE branches ADD COLUMN status TEXT DEFAULT 'Active'",
+  "ALTER TABLE audit_logs ADD COLUMN result TEXT DEFAULT 'Success'",
+  "ALTER TABLE audit_logs ADD COLUMN record_ref TEXT",
 ];
 for (const sql of safeAlters) {
   try {
