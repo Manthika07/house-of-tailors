@@ -3,6 +3,7 @@ import { CreditCard, PlusCircle, Printer, Receipt, Trash2 } from 'lucide-react';
 import { api, formatLKR } from '../api/client';
 import { useRouter } from '../router';
 import { DataTable, PageHeader, StatCard, StatusBadge, SubNavTabs } from '../components/ui';
+import BrandLogo from '../components/BrandLogo';
 
 const POS_TABS = [
   { label: 'POS Terminal', path: '/pos' },
@@ -166,8 +167,8 @@ export function InvoiceDetailScreen({ invoiceId }) {
     <div>
       <PageHeader title={`Invoice ${inv.invoice_no}`} actions={<button type="button" className="btn-gold" onClick={() => window.print()}><Printer size={15} /> Print Invoice</button>} />
       <div className="print-sheet">
-        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #C49A3A', paddingBottom: '1rem', marginBottom: '1rem' }}>
-          <div><h2 style={{ margin: 0 }}>HOUSE OF TAILORS</h2><div>Since 1977 · Sri Lanka</div></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #C49A3A', paddingBottom: '1rem', marginBottom: '1rem' }}>
+          <div><BrandLogo variant="full" size={46} /><div style={{ fontSize: '0.78rem', color: '#6B6A65', marginTop: 4 }}>77 Rosmead Place, Colombo 07, Sri Lanka</div></div>
           <div style={{ textAlign: 'right' }}><strong>{inv.invoice_no}</strong><div>Status: {inv.status}</div></div>
         </div>
         <p><strong>Billed To:</strong> {inv.customer_name} ({inv.customer_phone})</p>

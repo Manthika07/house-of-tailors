@@ -142,7 +142,7 @@ export default function LoginPage({ onLoginSuccess }) {
 
         <section className="login-card" aria-label="Sign in to House of Tailors">
           <div className="login-card-header">
-            <BrandLogo size={68} className="login-logo" />
+            <BrandLogo size={76} className="login-logo" />
             <h1 className="login-brand-title">HOUSE OF TAILORS</h1>
             <div className="login-since-row">
               <span className="since-line" />

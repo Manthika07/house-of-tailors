@@ -3,6 +3,7 @@ import { ClipboardList, Edit, Eye, FileText, PlusCircle, Printer } from 'lucide-
 import { api, formatLKR } from '../api/client';
 import { useRouter } from '../router';
 import { DataTable, PageHeader, StatCard, StatusBadge, SubNavTabs } from '../components/ui';
+import BrandLogo from '../components/BrandLogo';
 
 const ORDER_TABS = [
   { label: 'Order Dashboard', path: '/orders/overview' },
@@ -504,10 +505,10 @@ export function OrderPrintScreen({ orderId, mode = 'print' }) {
         }
       />
       <div className="print-sheet">
-        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #C49A3A', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #C49A3A', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
           <div>
-            <h2 style={{ margin: 0, fontFamily: "'Montserrat', sans-serif" }}>HOUSE OF TAILORS</h2>
-            <div style={{ fontSize: '0.82rem', color: '#6B6A65' }}>Since 1977 · 77 Rosmead Place, Colombo 07, Sri Lanka</div>
+            <BrandLogo variant="full" size={48} />
+            <div style={{ fontSize: '0.78rem', color: '#6B6A65', marginTop: 4 }}>77 Rosmead Place, Colombo 07, Sri Lanka</div>
           </div>
           <div style={{ textAlign: 'right' }}>
             <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{mode === 'invoice' ? 'TAX INVOICE' : 'TAILORING ORDER SHEET'}</div>
