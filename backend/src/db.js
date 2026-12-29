@@ -430,6 +430,139 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS financial_accounts (
+    id TEXT PRIMARY KEY,
+    account_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    account_type TEXT NOT NULL,
+    bank_name TEXT,
+    account_number_masked TEXT,
+    currency TEXT NOT NULL DEFAULT 'LKR',
+    opening_balance REAL NOT NULL DEFAULT 0,
+    branch TEXT DEFAULT 'No. 195, High-Level Road, Nugegoda',
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_methods (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    method_type TEXT NOT NULL,
+    provider TEXT,
+    linked_account_id TEXT REFERENCES financial_accounts(id),
+    transaction_fee_pct REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'LKR',
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    requires_reference INTEGER NOT NULL DEFAULT 0,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_allocations (
+    id TEXT PRIMARY KEY,
+    payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL,
+    order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    allocated_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS customer_advances (
+    id TEXT PRIMARY KEY,
+    advance_no TEXT UNIQUE NOT NULL,
+    payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL REFERENCES customers(id),
+    order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+    original_amount REAL NOT NULL DEFAULT 0,
+    allocated_amount REAL NOT NULL DEFAULT 0,
+    refunded_amount REAL NOT NULL DEFAULT 0,
+    available_amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL DEFAULT 'Cash',
+    status TEXT NOT NULL DEFAULT 'Unallocated',
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_payment_allocations (
+    id TEXT PRIMARY KEY,
+    payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+    purchase_order_id TEXT REFERENCES purchase_orders(id) ON DELETE SET NULL,
+    supplier_invoice_no TEXT,
+    grn_no TEXT,
+    invoice_amount REAL NOT NULL DEFAULT 0,
+    amount REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS reconciliation_sessions (
+    id TEXT PRIMARY KEY,
+    session_no TEXT UNIQUE NOT NULL,
+    account_id TEXT REFERENCES financial_accounts(id),
+    account_name TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
+    opening_statement_balance REAL NOT NULL DEFAULT 0,
+    closing_statement_balance REAL NOT NULL DEFAULT 0,
+    book_balance REAL NOT NULL DEFAULT 0,
+    difference REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Open',
+    notes TEXT,
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    approved_by TEXT,
+    approved_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS reconciliation_items (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES reconciliation_sessions(id) ON DELETE CASCADE,
+    statement_tx_id TEXT,
+    tx_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    statement_amount REAL NOT NULL DEFAULT 0,
+    internal_payment_id TEXT REFERENCES payments(id) ON DELETE SET NULL,
+    internal_amount REAL DEFAULT 0,
+    difference REAL DEFAULT 0,
+    matching_status TEXT NOT NULL DEFAULT 'Unmatched',
+    adjustment_note TEXT,
+    adjustment_ref TEXT,
+    updated_by TEXT,
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_approvals (
+    id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    amount REAL DEFAULT 0,
+    reason TEXT,
+    requested_by TEXT,
+    approved_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_audit_logs (
+    id TEXT PRIMARY KEY,
+    payment_id TEXT,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT,
+    action TEXT NOT NULL,
+    details TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -890,6 +1023,19 @@ const safeAlters = [
   "ALTER TABLE payments ADD COLUMN branch TEXT DEFAULT 'Colombo 07 - Flagship'",
   "ALTER TABLE payments ADD COLUMN card_last4 TEXT",
   "ALTER TABLE payments ADD COLUMN bank_name TEXT",
+  "ALTER TABLE payments ADD COLUMN tx_code TEXT",
+  "ALTER TABLE payments ADD COLUMN direction TEXT DEFAULT 'Incoming'",
+  "ALTER TABLE payments ADD COLUMN reference_type TEXT",
+  "ALTER TABLE payments ADD COLUMN reference_id TEXT",
+  "ALTER TABLE payments ADD COLUMN supplier_id TEXT",
+  "ALTER TABLE payments ADD COLUMN account_id TEXT",
+  "ALTER TABLE payments ADD COLUMN reconciliation_status TEXT DEFAULT 'Unreconciled'",
+  "ALTER TABLE payments ADD COLUMN allocated_amount REAL DEFAULT 0",
+  "ALTER TABLE payments ADD COLUMN unallocated_amount REAL DEFAULT 0",
+  "ALTER TABLE payments ADD COLUMN currency TEXT DEFAULT 'LKR'",
+  "ALTER TABLE payments ADD COLUMN approved_by TEXT",
+  "ALTER TABLE payments ADD COLUMN reversed_payment_id TEXT",
+  "ALTER TABLE payments ADD COLUMN description TEXT",
 ];
 for (const sql of safeAlters) {
   try {

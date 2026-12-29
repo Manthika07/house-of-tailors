@@ -118,17 +118,17 @@ import {
   TailorProfileScreen,
   TailorWorkloadScreen,
 } from './modules/production/ProductionTrackingWorkloadScreens';
-import {
-  PaymentDashboardScreen,
-  PaymentFormScreen,
-  PaymentListScreen,
-} from './modules/BillingScreens';
 import PosDashboardScreen from './modules/pos/PosDashboardScreen';
 import PosTerminalScreen from './modules/pos/PosTerminalScreen';
 import { AllInvoicesScreen, EditDraftInvoiceScreen, InvoiceDetailScreen } from './modules/pos/PosInvoiceScreens';
 import { PaymentDetailScreen, PaymentsScreen } from './modules/pos/PosPaymentScreens';
 import { DiscountsScreen, RefundsScreen, TaxesScreen } from './modules/pos/PosAdminScreens';
 import { CashRegisterScreen, ReceiptsScreen, SalesHistoryScreen } from './modules/pos/PosRegisterHistoryScreens';
+import PaymentDashboardScreen from './modules/payments/PaymentDashboardScreen';
+import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments/PaymentLedgerScreens';
+import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
+import { OutstandingPaymentsScreen, PaymentRefundDetailScreen, PaymentRefundsScreen, SupplierPaymentsScreen } from './modules/payments/OutstandingSupplierRefundScreens';
+import { PaymentMethodsScreen, PaymentReceiptDetailScreen, PaymentReceiptsScreen, PaymentReportsScreen, ReconciliationDetailScreen, ReconciliationScreen } from './modules/payments/ReceiptReconAdminScreens';
 import {
   EmployeeFormScreen,
   EmployeeListScreen,
@@ -350,14 +350,31 @@ function AppRoutes({ user }) {
   if (path === '/pos/history') return <SalesHistoryScreen />;
   if (path === '/pos/receipts') return <ReceiptsScreen />;
 
-  // Payments
-  if (path === '/payments/overview') return <PaymentDashboardScreen />;
-  if (path === '/payments' || path === '/payments/history') return <PaymentListScreen mode="all" />;
-  if (path === '/payments/new') return <PaymentFormScreen />;
-  if (path === '/payments/pending') return <PaymentListScreen mode="pending" />;
-  if (path === '/payments/refunds') return <PaymentListScreen mode="refunds" />;
+  // Payments & Receipts (Complete 17-Route Central Ledger Module)
+  if (path === '/payments/dashboard' || path === '/payments/overview') return <PaymentDashboardScreen />;
+  if (path === '/payments' || path === '/payments/ledger' || path === '/payments/history') return <PaymentLedgerScreen />;
+  m = matchPath('/payments/transactions/:id', path);
+  if (m) return <TransactionDetailScreen transactionId={m.id} />;
+  if (path === '/payments/receive' || path === '/payments/new') return <ReceivePaymentScreen />;
+  if (path === '/payments/customer-payments') return <LedgerCustomerPaymentsScreen />;
+  m = matchPath('/payments/customer-payments/:customerId', path);
+  if (m) return <CustomerPaymentProfileScreen customerId={m.customerId} />;
+  if (path === '/payments/advance') return <AdvancePaymentsScreen />;
+  if (path === '/payments/outstanding' || path === '/payments/pending') return <OutstandingPaymentsScreen />;
+  if (path === '/payments/supplier-payments') return <SupplierPaymentsScreen />;
+  if (path === '/payments/refunds') return <PaymentRefundsScreen />;
+  m = matchPath('/payments/refunds/:id', path);
+  if (m) return <PaymentRefundDetailScreen refundId={m.id} />;
+  if (path === '/payments/receipts') return <PaymentReceiptsScreen />;
+  m = matchPath('/payments/receipts/:id', path);
+  if (m) return <PaymentReceiptDetailScreen receiptId={m.id} />;
+  if (path === '/payments/reconciliation') return <ReconciliationScreen />;
+  m = matchPath('/payments/reconciliation/:id', path);
+  if (m) return <ReconciliationDetailScreen sessionId={m.id} />;
+  if (path === '/payments/methods') return <PaymentMethodsScreen />;
+  if (path === '/payments/reports') return <PaymentReportsScreen />;
   m = matchPath('/payments/:id', path);
-  if (m) return <PaymentDetailScreen paymentId={m.id} />;
+  if (m) return <TransactionDetailScreen transactionId={m.id} />;
 
   // Suppliers
   if (path === '/suppliers') return <SupplierListScreen mode="list" />;
