@@ -76,11 +76,21 @@ import {
   PurchaseOrdersScreen,
   StockLocationsScreen,
 } from './modules/materials/PurchaseLocationScreens';
+import DeliveryDashboardScreen from './modules/deliveries/DeliveryDashboardScreen';
 import {
-  DeliveryDashboardScreen,
+  AllDeliveriesScreen,
+  DeliveryDetailScreen,
   DeliveryFormScreen,
-  DeliveryListScreen,
-} from './modules/OperationsScreens';
+} from './modules/deliveries/DeliveryCoreScreens';
+import {
+  AssignDeliveryStaffScreen,
+  DeliveryChargesScreen,
+  DeliveryHistoryScreen,
+  DeliveryScheduleScreen,
+  DeliveryTrackingScreen,
+  DoorstepDeliveryScreen,
+  PickupManagementScreen,
+} from './modules/deliveries/DeliveryOperationsScreens';
 import AlterationDashboardScreen from './modules/alterations/AlterationDashboardScreen';
 import {
   AllAlterationsScreen,
@@ -292,12 +302,27 @@ function AppRoutes({ user }) {
   m = matchPath('/alterations/:id', path);
   if (m) return <AlterationDetailScreen altId={m.id} />;
 
-  // Deliveries
-  if (path === '/deliveries/overview') return <DeliveryDashboardScreen />;
-  if (path === '/deliveries') return <DeliveryListScreen />;
-  if (path === '/deliveries/new') return <DeliveryFormScreen />;
-  if (path === '/deliveries/tracking') return <DeliveryListScreen title="Delivery Tracking" />;
-  if (path === '/deliveries/history') return <DeliveryListScreen title="Delivery History" />;
+  // Deliveries (Complete 15-Route Module)
+  if (path === '/deliveries/dashboard' || path === '/deliveries/overview') return <DeliveryDashboardScreen />;
+  if (path === '/deliveries') return <AllDeliveriesScreen />;
+  if (path === '/deliveries/create' || path === '/deliveries/new') return <DeliveryFormScreen />;
+  if (path === '/deliveries/schedule') return <DeliveryScheduleScreen />;
+  if (path === '/deliveries/assign-staff') return <AssignDeliveryStaffScreen />;
+  if (path === '/deliveries/tracking') return <DeliveryTrackingScreen />;
+  m = matchPath('/deliveries/tracking/:id', path);
+  if (m) return <DeliveryTrackingScreen deliveryId={m.id} />;
+  if (path === '/deliveries/pickups') return <PickupManagementScreen />;
+  m = matchPath('/deliveries/pickups/:id', path);
+  if (m) return <DeliveryDetailScreen deliveryId={m.id} />;
+  if (path === '/deliveries/doorstep') return <DoorstepDeliveryScreen />;
+  m = matchPath('/deliveries/doorstep/:id', path);
+  if (m) return <DeliveryDetailScreen deliveryId={m.id} />;
+  if (path === '/deliveries/charges') return <DeliveryChargesScreen />;
+  if (path === '/deliveries/history') return <DeliveryHistoryScreen />;
+  m = matchPath('/deliveries/:id/edit', path);
+  if (m) return <DeliveryFormScreen deliveryId={m.id} />;
+  m = matchPath('/deliveries/:id', path);
+  if (m) return <DeliveryDetailScreen deliveryId={m.id} />;
 
   // POS & Billing
   if (path === '/pos') return <PosTerminalScreen title="POS Terminal" />;

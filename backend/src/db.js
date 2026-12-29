@@ -246,11 +246,11 @@ db.exec(`
     id TEXT PRIMARY KEY,
     delivery_no TEXT UNIQUE NOT NULL,
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    delivery_type TEXT CHECK (delivery_type IN ('Customer Pickup', 'Doorstep Delivery')) NOT NULL DEFAULT 'Customer Pickup',
+    delivery_type TEXT NOT NULL DEFAULT 'Customer Pickup',
     address TEXT,
     delivery_person TEXT,
     scheduled_date TEXT,
-    status TEXT CHECK (status IN ('Scheduled', 'Out for Delivery', 'Delivered')) NOT NULL DEFAULT 'Scheduled',
+    status TEXT NOT NULL DEFAULT 'Scheduled',
     confirmed_at TEXT
   );
 
@@ -500,6 +500,49 @@ db.exec(`
     action TEXT NOT NULL,
     note TEXT,
     actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS delivery_assignments (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+    staff_id TEXT REFERENCES employees(id),
+    staff_name TEXT NOT NULL,
+    vehicle TEXT,
+    instructions TEXT,
+    assigned_by TEXT DEFAULT 'Sinethyaa K.',
+    is_current INTEGER NOT NULL DEFAULT 1,
+    assigned_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS delivery_tracking_events (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    location_note TEXT,
+    notes TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS delivery_attempts (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+    outcome TEXT NOT NULL,
+    failure_reason TEXT,
+    notes TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS delivery_proofs (
+    id TEXT PRIMARY KEY,
+    delivery_id TEXT NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,
+    received_by TEXT NOT NULL,
+    verification_method TEXT DEFAULT 'Signature / ID',
+    signature_note TEXT,
+    notes TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
