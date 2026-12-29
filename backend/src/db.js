@@ -481,6 +481,28 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS alteration_assignments (
+    id TEXT PRIMARY KEY,
+    alteration_id TEXT NOT NULL REFERENCES alterations(id) ON DELETE CASCADE,
+    tailor_id TEXT REFERENCES employees(id),
+    tailor_name TEXT NOT NULL,
+    department TEXT DEFAULT 'Alterations',
+    estimated_hours REAL DEFAULT 3,
+    instructions TEXT,
+    assigned_by TEXT DEFAULT 'Sinethyaa K.',
+    is_current INTEGER NOT NULL DEFAULT 1,
+    assigned_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS alteration_history (
+    id TEXT PRIMARY KEY,
+    alteration_id TEXT NOT NULL REFERENCES alterations(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    note TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -624,6 +646,28 @@ const safeAlters = [
   "ALTER TABLE employees ADD COLUMN specialization TEXT DEFAULT 'Bespoke Suits'",
   "ALTER TABLE employees ADD COLUMN skill_level TEXT DEFAULT 'Senior'",
   "ALTER TABLE employees ADD COLUMN weekly_capacity_hours REAL DEFAULT 40",
+  "ALTER TABLE alterations ADD COLUMN alteration_type TEXT DEFAULT 'Fitting Correction'",
+  "ALTER TABLE alterations ADD COLUMN reason TEXT",
+  "ALTER TABLE alterations ADD COLUMN urgency TEXT DEFAULT 'Normal'",
+  "ALTER TABLE alterations ADD COLUMN garment_condition TEXT DEFAULT 'Good'",
+  "ALTER TABLE alterations ADD COLUMN assessment_result TEXT",
+  "ALTER TABLE alterations ADD COLUMN assessment_notes TEXT",
+  "ALTER TABLE alterations ADD COLUMN measurement_compare_json TEXT",
+  "ALTER TABLE alterations ADD COLUMN charge_type TEXT DEFAULT 'Chargeable'",
+  "ALTER TABLE alterations ADD COLUMN labour_charge REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN material_charge REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN accessories_charge REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN other_charge REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN discount REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN tax REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN paid_amount REAL DEFAULT 0",
+  "ALTER TABLE alterations ADD COLUMN payment_status TEXT DEFAULT 'Unpaid'",
+  "ALTER TABLE alterations ADD COLUMN approval_status TEXT DEFAULT 'Pending'",
+  "ALTER TABLE alterations ADD COLUMN qc_status TEXT DEFAULT 'Pending'",
+  "ALTER TABLE alterations ADD COLUMN qc_notes TEXT",
+  "ALTER TABLE alterations ADD COLUMN appointment_date TEXT",
+  "ALTER TABLE alterations ADD COLUMN appointment_time TEXT",
+  "ALTER TABLE alterations ADD COLUMN updated_at TEXT",
 ];
 for (const sql of safeAlters) {
   try {

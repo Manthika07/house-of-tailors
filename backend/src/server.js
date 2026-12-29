@@ -9,6 +9,7 @@ import measurementsRoutes from './routes/measurements.js';
 import designsRoutes from './routes/designs.js';
 import materialsRoutes from './routes/materials.js';
 import productionRoutes from './routes/production.js';
+import alterationsRoutes from './routes/alterations.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/measurements', measurementsRoutes);
 app.use('/api/designs', designsRoutes);
 app.use('/api/materials', materialsRoutes);
 app.use('/api/production', productionRoutes);
+app.use('/api/alterations', alterationsRoutes);
 app.use('/api', apiRoutes);
 
 app.use((err, _req, res, _next) => {

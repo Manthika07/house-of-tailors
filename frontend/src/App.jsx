@@ -77,12 +77,25 @@ import {
   StockLocationsScreen,
 } from './modules/materials/PurchaseLocationScreens';
 import {
-  AlterationFormScreen,
-  AlterationListScreen,
   DeliveryDashboardScreen,
   DeliveryFormScreen,
   DeliveryListScreen,
 } from './modules/OperationsScreens';
+import AlterationDashboardScreen from './modules/alterations/AlterationDashboardScreen';
+import {
+  AllAlterationsScreen,
+  AlterationDetailScreen,
+  AlterationFormScreen,
+} from './modules/alterations/AlterationCoreScreens';
+import {
+  AlterationAssessmentScreen,
+  AlterationAssignScreen,
+  AlterationChargesScreen,
+  AlterationHistoryScreen,
+  AlterationQCScreen,
+  AlterationScheduleScreen,
+  AlterationTrackingScreen,
+} from './modules/alterations/AlterationWorkflowScreens';
 import ProductionDashboardScreen from './modules/production/ProductionDashboardScreen';
 import {
   ProductionOrderDetailScreen,
@@ -263,11 +276,21 @@ function AppRoutes({ user }) {
   m = matchPath('/production/:id', path);
   if (m) return <ProductionOrderDetailScreen productionId={m.id} />;
 
-  // Alterations
-  if (path === '/alterations') return <AlterationListScreen />;
-  if (path === '/alterations/new') return <AlterationFormScreen />;
-  if (path === '/alterations/tracking') return <AlterationListScreen title="Alteration Tracking" />;
-  if (path === '/alterations/history') return <AlterationListScreen title="Alteration History" />;
+  // Alterations (Complete 10-Screen Module)
+  if (path === '/alterations/dashboard') return <AlterationDashboardScreen />;
+  if (path === '/alterations') return <AllAlterationsScreen />;
+  if (path === '/alterations/create' || path === '/alterations/new') return <AlterationFormScreen />;
+  if (path === '/alterations/assessment') return <AlterationAssessmentScreen />;
+  if (path === '/alterations/assign-tailor') return <AlterationAssignScreen />;
+  if (path === '/alterations/tracking') return <AlterationTrackingScreen />;
+  if (path === '/alterations/charges') return <AlterationChargesScreen />;
+  if (path === '/alterations/schedule') return <AlterationScheduleScreen />;
+  if (path === '/alterations/quality-inspection') return <AlterationQCScreen />;
+  if (path === '/alterations/history') return <AlterationHistoryScreen />;
+  m = matchPath('/alterations/:id/edit', path);
+  if (m) return <AlterationFormScreen altId={m.id} />;
+  m = matchPath('/alterations/:id', path);
+  if (m) return <AlterationDetailScreen altId={m.id} />;
 
   // Deliveries
   if (path === '/deliveries/overview') return <DeliveryDashboardScreen />;
