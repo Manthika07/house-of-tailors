@@ -354,6 +354,64 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS design_collections (
+    id TEXT PRIMARY KEY,
+    collection_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'Seasonal Collection',
+    description TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    is_featured INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Published',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS design_categories (
+    id TEXT PRIMARY KEY,
+    audience TEXT NOT NULL,
+    name TEXT NOT NULL,
+    subcategories_json TEXT NOT NULL DEFAULT '[]',
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS design_fabrics (
+    id TEXT PRIMARY KEY,
+    fabric_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    fabric_type TEXT,
+    composition TEXT,
+    weight TEXT,
+    texture TEXT,
+    supplier_name TEXT,
+    available_colors TEXT,
+    material_id TEXT REFERENCES materials(id),
+    cost_per_unit REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS design_colours (
+    id TEXT PRIMARY KEY,
+    colour_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    family TEXT NOT NULL,
+    swatch_hex TEXT NOT NULL,
+    availability TEXT NOT NULL DEFAULT 'Available'
+  );
+
+  CREATE TABLE IF NOT EXISTS design_history (
+    id TEXT PRIMARY KEY,
+    design_id TEXT NOT NULL REFERENCES designs(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    change_summary TEXT,
+    prev_price REAL,
+    new_price REAL,
+    modified_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -443,6 +501,25 @@ const safeAlters = [
   "ALTER TABLE measurements ADD COLUMN archived_at TEXT",
   "ALTER TABLE measurements ADD COLUMN archived_by TEXT",
   "ALTER TABLE measurements ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE designs ADD COLUMN subcategory TEXT",
+  "ALTER TABLE designs ADD COLUMN collection_id TEXT",
+  "ALTER TABLE designs ADD COLUMN design_type TEXT DEFAULT 'Standard'",
+  "ALTER TABLE designs ADD COLUMN fit_type TEXT DEFAULT 'Tailored Fit'",
+  "ALTER TABLE designs ADD COLUMN specs_json TEXT",
+  "ALTER TABLE designs ADD COLUMN materials_json TEXT",
+  "ALTER TABLE designs ADD COLUMN estimated_material_cost REAL DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN estimated_labour_cost REAL DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN customization_charges REAL DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN measurement_template_id TEXT",
+  "ALTER TABLE designs ADD COLUMN is_featured INTEGER DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN is_new INTEGER DEFAULT 1",
+  "ALTER TABLE designs ADD COLUMN tags TEXT",
+  "ALTER TABLE designs ADD COLUMN internal_notes TEXT",
+  "ALTER TABLE designs ADD COLUMN display_order INTEGER DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE designs ADD COLUMN archived_at TEXT",
+  "ALTER TABLE designs ADD COLUMN archived_by TEXT",
+  "ALTER TABLE designs ADD COLUMN archive_reason TEXT",
 ];
 for (const sql of safeAlters) {
   try {

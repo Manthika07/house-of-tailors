@@ -41,12 +41,20 @@ import {
   MeasurementTemplatesScreen,
   TemplateFormScreen,
 } from './modules/measurements/MeasurementToolsScreens';
+import DesignsDashboardScreen from './modules/designs/DesignsDashboardScreen';
+import AllDesignsScreen from './modules/designs/AllDesignsScreen';
+import DesignFormScreen from './modules/designs/DesignFormScreen';
+import DesignDetailScreen from './modules/designs/DesignDetailScreen';
 import {
-  DesignCatalogueScreen,
-  DesignCategoriesScreen,
-  DesignDetailScreen,
-  DesignFormScreen,
-} from './modules/DesignScreens';
+  ArchivedDesignsScreen,
+  CategoriesScreen,
+  CollectionFormScreen,
+  CollectionsScreen,
+  ColoursScreen,
+  DesignGalleryScreen,
+  DesignHistoryScreen,
+  FabricsScreen,
+} from './modules/designs/CatalogueAdminScreens';
 import {
   MaterialCategoriesScreen,
   MaterialDashboardScreen,
@@ -174,10 +182,21 @@ function AppRoutes({ user }) {
   m = matchPath('/measurements/:id', path);
   if (m) return <MeasurementDetailScreen measurementId={m.id} />;
 
-  // Designs & Styles
-  if (path === '/designs') return <DesignCatalogueScreen />;
-  if (path === '/designs/new') return <DesignFormScreen />;
-  if (path === '/designs/categories') return <DesignCategoriesScreen />;
+  // Designs & Styles (Complete 17-Screen Catalogue Module)
+  if (path === '/designs/dashboard') return <DesignsDashboardScreen />;
+  if (path === '/designs') return <AllDesignsScreen />;
+  if (path === '/designs/new' || path === '/designs/create') return <DesignFormScreen />;
+  if (path === '/designs/for-him') return <AllDesignsScreen audienceFilter="For Him" />;
+  if (path === '/designs/for-her') return <AllDesignsScreen audienceFilter="For Her" />;
+  if (path === '/designs/featured') return <AllDesignsScreen featuredOnly />;
+  if (path === '/designs/collections') return <CollectionsScreen />;
+  if (path === '/designs/collections/new') return <CollectionFormScreen />;
+  if (path === '/designs/categories') return <CategoriesScreen />;
+  if (path === '/designs/fabrics') return <FabricsScreen />;
+  if (path === '/designs/colours') return <ColoursScreen />;
+  if (path === '/designs/gallery') return <DesignGalleryScreen />;
+  if (path === '/designs/history') return <DesignHistoryScreen />;
+  if (path === '/designs/archived') return <ArchivedDesignsScreen />;
   m = matchPath('/designs/:id/edit', path);
   if (m) return <DesignFormScreen designId={m.id} />;
   m = matchPath('/designs/:id', path);
