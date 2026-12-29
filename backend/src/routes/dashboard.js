@@ -5,12 +5,12 @@ import { authenticateToken } from './auth.js';
 const router = express.Router();
 
 const MONTHLY_HISTORY = [
-  { month: 'Jul', count: 62 },
-  { month: 'Aug', count: 95 },
-  { month: 'Sep', count: 124 },
-  { month: 'Oct', count: 155 },
-  { month: 'Nov', count: 182 },
-  { month: 'Dec', count: 230 },
+  { month: 'Jul', count: 62, revenue: 1420000 },
+  { month: 'Aug', count: 95, revenue: 1980000 },
+  { month: 'Sep', count: 124, revenue: 2650000 },
+  { month: 'Oct', count: 155, revenue: 3290000 },
+  { month: 'Nov', count: 182, revenue: 3940000 },
+  { month: 'Dec', count: 230, revenue: 4850000 },
 ];
 
 router.get('/', authenticateToken, (_req, res) => {
@@ -21,32 +21,63 @@ router.get('/', authenticateToken, (_req, res) => {
   const readyForDelivery = db
     .prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Ready for Delivery'")
     .get().cnt;
-  const completed = db
+  const completedOrders = db
     .prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Completed'")
     .get().cnt;
-  const alteration = db
+  const alterationOrders = db
     .prepare("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Alteration'")
     .get().cnt;
   const totalCustomers = db
     .prepare('SELECT COUNT(*) AS cnt FROM customers')
     .get().cnt;
 
-  const recentRows = db
+  const revenueRow = db
+    .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE payment_type != 'Refund'")
+    .get();
+  const pendingRow = db
+    .prepare("SELECT COALESCE(SUM(total_amount - advance_paid), 0) AS pending FROM orders WHERE status != 'Cancelled'")
+    .get();
+
+  const recentOrders = db
     .prepare(`
       SELECT
+        o.id,
         o.order_no AS orderNo,
         c.full_name AS customer,
-        COALESCE(
-          (SELECT oi.garment_name FROM order_items oi WHERE oi.order_id = o.id LIMIT 1),
-          'Custom Tailoring'
-        ) AS item,
-        o.status AS status,
-        o.due_date AS dueDate
+        o.garment_type AS item,
+        o.status,
+        o.due_date AS dueDate,
+        o.total_amount AS totalAmount
       FROM orders o
       JOIN customers c ON c.id = o.customer_id
       ORDER BY o.created_at DESC, o.order_no DESC
       LIMIT 6
     `)
+    .all();
+
+  const upcomingDeliveries = db
+    .prepare(`
+      SELECT d.id, d.delivery_no AS deliveryNo, o.order_no AS orderNo, c.full_name AS customer,
+             d.delivery_type AS deliveryType, d.scheduled_date AS scheduledDate, d.status
+      FROM deliveries d
+      JOIN orders o ON o.id = d.order_id
+      JOIN customers c ON c.id = o.customer_id
+      ORDER BY d.scheduled_date ASC
+      LIMIT 5
+    `)
+    .all();
+
+  const lowStockItems = db
+    .prepare(`
+      SELECT id, material_code AS materialCode, name, category, quantity, reorder_level AS reorderLevel, unit
+      FROM materials
+      WHERE quantity <= reorder_level
+      ORDER BY quantity ASC
+    `)
+    .all();
+
+  const recentActivities = db
+    .prepare('SELECT id, actor, action, module, details, created_at AS createdAt FROM audit_logs ORDER BY created_at DESC LIMIT 6')
     .all();
 
   const safeTotal = totalOrders || 1;
@@ -58,16 +89,23 @@ router.get('/', authenticateToken, (_req, res) => {
       monthlyGrowth: '+12% This Month',
       inProduction,
       readyForDelivery,
+      completedOrders,
       totalCustomers,
+      totalRevenue: revenueRow.total,
+      pendingPayments: Math.max(pendingRow.pending, 0),
+      monthlySales: revenueRow.total,
     },
     orderStatus: [
       { label: 'In Production', count: inProduction, percentage: pct(inProduction), color: '#B48728' },
       { label: 'Ready for Delivery', count: readyForDelivery, percentage: pct(readyForDelivery), color: '#3B9B3F' },
-      { label: 'Completed', count: completed, percentage: pct(completed), color: '#2F8BE6' },
-      { label: 'Alteration', count: alteration, percentage: pct(alteration), color: '#A8ADB5' },
+      { label: 'Completed', count: completedOrders, percentage: pct(completedOrders), color: '#2F8BE6' },
+      { label: 'Alteration', count: alterationOrders, percentage: pct(alterationOrders), color: '#A8ADB5' },
     ],
     monthlyOrders: MONTHLY_HISTORY,
-    recentOrders: recentRows,
+    recentOrders,
+    upcomingDeliveries,
+    lowStockItems,
+    recentActivities,
   });
 });
 

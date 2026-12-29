@@ -30,7 +30,7 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, storedKey);
 }
 
-// Create integrated relational schema
+// Complete Enterprise Relational Schema for House of Tailors
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -40,20 +40,52 @@ db.exec(`
     first_name TEXT NOT NULL,
     initials TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'Staff',
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
     password_hash TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS employees (
+    id TEXT PRIMARY KEY,
+    emp_code TEXT UNIQUE NOT NULL,
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    email TEXT,
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
+    salary REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    joined_date TEXT NOT NULL DEFAULT (date('now')),
+    attendance_rate REAL NOT NULL DEFAULT 98
+  );
+
+  CREATE TABLE IF NOT EXISTS suppliers (
+    id TEXT PRIMARY KEY,
+    supplier_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    contact_person TEXT,
+    phone TEXT NOT NULL,
+    email TEXT,
+    address TEXT,
+    category TEXT DEFAULT 'Fabrics',
+    balance_due REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS customers (
     id TEXT PRIMARY KEY,
+    customer_code TEXT UNIQUE,
     full_name TEXT NOT NULL,
     phone TEXT NOT NULL,
     email TEXT,
     address TEXT,
     gender TEXT CHECK (gender IN ('Men', 'Women', 'Other')) DEFAULT 'Men',
+    dob TEXT,
     preferences TEXT,
     loyalty_points INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -63,6 +95,7 @@ db.exec(`
     profile_name TEXT NOT NULL,
     gender TEXT CHECK (gender IN ('Men', 'Women')) NOT NULL,
     garment_type TEXT NOT NULL,
+    unit TEXT CHECK (unit IN ('inches', 'cm')) NOT NULL DEFAULT 'inches',
     chest REAL,
     waist REAL,
     hip REAL,
@@ -72,42 +105,68 @@ db.exec(`
     inseam REAL,
     outseam REAL,
     garment_length REAL,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
     notes TEXT,
+    measured_date TEXT NOT NULL DEFAULT (date('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS designs (
     id TEXT PRIMARY KEY,
+    design_code TEXT UNIQUE,
     name TEXT NOT NULL,
+    audience TEXT CHECK (audience IN ('For Him', 'For Her')) NOT NULL DEFAULT 'For Him',
     category TEXT NOT NULL,
     base_price REAL NOT NULL DEFAULT 0,
     default_fabric TEXT,
-    color TEXT,
+    available_colors TEXT,
+    image_url TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
     description TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS materials (
     id TEXT PRIMARY KEY,
+    material_code TEXT UNIQUE,
     name TEXT NOT NULL,
     category TEXT NOT NULL,
     unit TEXT NOT NULL DEFAULT 'meters',
     quantity REAL NOT NULL DEFAULT 0,
     reorder_level REAL NOT NULL DEFAULT 10,
     unit_cost REAL NOT NULL DEFAULT 0,
+    supplier_id TEXT REFERENCES suppliers(id),
     supplier_name TEXT,
+    location TEXT DEFAULT 'Main Store - Rack A',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_movements (
+    id TEXT PRIMARY KEY,
+    material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+    movement_type TEXT CHECK (movement_type IN ('IN', 'OUT', 'ADJUST')) NOT NULL,
+    quantity REAL NOT NULL,
+    reason TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY,
     order_no TEXT UNIQUE NOT NULL,
     customer_id TEXT NOT NULL REFERENCES customers(id),
-    assigned_tailor_id TEXT REFERENCES users(id),
+    assigned_tailor_id TEXT REFERENCES employees(id),
+    design_id TEXT REFERENCES designs(id),
+    measurement_id TEXT REFERENCES measurements(id),
+    garment_category TEXT,
+    garment_type TEXT NOT NULL,
+    fabric TEXT,
+    color TEXT,
+    quantity INTEGER NOT NULL DEFAULT 1,
     order_date TEXT NOT NULL DEFAULT (date('now')),
     due_date TEXT NOT NULL,
     priority TEXT CHECK (priority IN ('Normal', 'High', 'Urgent')) NOT NULL DEFAULT 'Normal',
-    status TEXT CHECK (status IN ('Pending', 'In Production', 'Ready for Delivery', 'Completed', 'Alteration', 'Cancelled')) NOT NULL DEFAULT 'Pending',
+    status TEXT CHECK (status IN ('Pending', 'Confirmed', 'In Production', 'Quality Checking', 'Ready for Delivery', 'Delivered', 'Completed', 'Alteration', 'Cancelled')) NOT NULL DEFAULT 'Pending',
     total_amount REAL NOT NULL DEFAULT 0,
     advance_paid REAL NOT NULL DEFAULT 0,
     notes TEXT,
@@ -124,29 +183,25 @@ db.exec(`
     unit_price REAL NOT NULL DEFAULT 0
   );
 
-  CREATE TABLE IF NOT EXISTS payments (
-    id TEXT PRIMARY KEY,
-    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    amount REAL NOT NULL,
-    payment_type TEXT CHECK (payment_type IN ('Advance', 'Partial', 'Final')) NOT NULL DEFAULT 'Advance',
-    method TEXT CHECK (method IN ('Cash', 'Card', 'Bank Transfer')) NOT NULL DEFAULT 'Cash',
-    paid_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
   CREATE TABLE IF NOT EXISTS production_tasks (
     id TEXT PRIMARY KEY,
+    production_code TEXT UNIQUE NOT NULL,
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    tailor_id TEXT REFERENCES users(id),
-    stage TEXT CHECK (stage IN ('Cutting', 'Stitching', 'Finishing', 'Quality Check', 'Completed')) NOT NULL DEFAULT 'Cutting',
-    deadline TEXT,
+    tailor_id TEXT REFERENCES employees(id),
+    stage TEXT CHECK (stage IN ('Order Confirmation', 'Material Preparation', 'Fabric Cutting', 'Stitching', 'Finishing', 'Quality Inspection', 'Ready for Delivery')) NOT NULL DEFAULT 'Order Confirmation',
+    progress_pct INTEGER NOT NULL DEFAULT 15,
+    start_date TEXT NOT NULL DEFAULT (date('now')),
+    expected_date TEXT,
     notes TEXT,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE IF NOT EXISTS alterations (
     id TEXT PRIMARY KEY,
+    alteration_no TEXT UNIQUE NOT NULL,
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    assigned_tailor_id TEXT REFERENCES users(id),
+    assigned_tailor_id TEXT REFERENCES employees(id),
+    garment TEXT NOT NULL,
     requirements TEXT NOT NULL,
     charge REAL NOT NULL DEFAULT 0,
     deadline TEXT,
@@ -156,113 +211,308 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS deliveries (
     id TEXT PRIMARY KEY,
+    delivery_no TEXT UNIQUE NOT NULL,
     order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    delivery_type TEXT CHECK (delivery_type IN ('Pickup', 'Doorstep')) NOT NULL DEFAULT 'Pickup',
+    delivery_type TEXT CHECK (delivery_type IN ('Customer Pickup', 'Doorstep Delivery')) NOT NULL DEFAULT 'Customer Pickup',
     address TEXT,
+    delivery_person TEXT,
     scheduled_date TEXT,
     status TEXT CHECK (status IN ('Scheduled', 'Out for Delivery', 'Delivered')) NOT NULL DEFAULT 'Scheduled',
     confirmed_at TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS invoices (
+    id TEXT PRIMARY KEY,
+    invoice_no TEXT UNIQUE NOT NULL,
+    order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+    customer_id TEXT NOT NULL REFERENCES customers(id),
+    items_json TEXT NOT NULL,
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    grand_total REAL NOT NULL DEFAULT 0,
+    paid_amount REAL NOT NULL DEFAULT 0,
+    status TEXT CHECK (status IN ('Unpaid', 'Partial', 'Paid', 'Refunded')) NOT NULL DEFAULT 'Unpaid',
+    issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payments (
+    id TEXT PRIMARY KEY,
+    receipt_no TEXT UNIQUE,
+    order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+    invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL,
+    customer_id TEXT REFERENCES customers(id),
+    amount REAL NOT NULL,
+    payment_type TEXT CHECK (payment_type IN ('Advance', 'Partial', 'Final', 'Refund')) NOT NULL DEFAULT 'Advance',
+    method TEXT CHECK (method IN ('Cash', 'Card', 'Bank Transfer', 'Other')) NOT NULL DEFAULT 'Cash',
+    notes TEXT,
+    paid_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY,
+    expense_date TEXT NOT NULL DEFAULT (date('now')),
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT 'Cash',
+    receipt_ref TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS appointments (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    appointment_type TEXT CHECK (appointment_type IN ('Measurement Appointment', 'Design Consultation', 'Customer Fitting', 'Collection Appointment')) NOT NULL,
+    appointment_date TEXT NOT NULL,
+    appointment_time TEXT NOT NULL,
+    assigned_staff TEXT DEFAULT 'Kamal Perera',
+    status TEXT CHECK (status IN ('Scheduled', 'Completed', 'Rescheduled', 'Cancelled')) NOT NULL DEFAULT 'Scheduled',
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS branches (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    city TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    address TEXT NOT NULL,
+    is_main INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS system_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id TEXT PRIMARY KEY,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    module TEXT NOT NULL,
+    details TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
+
+// Safe migrations for existing columns if an earlier DB file existed
+const safeAlters = [
+  "ALTER TABLE customers ADD COLUMN customer_code TEXT",
+  "ALTER TABLE customers ADD COLUMN dob TEXT",
+  "ALTER TABLE customers ADD COLUMN status TEXT DEFAULT 'Active'",
+  "ALTER TABLE measurements ADD COLUMN unit TEXT DEFAULT 'inches'",
+  "ALTER TABLE measurements ADD COLUMN recorded_by TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE measurements ADD COLUMN measured_date TEXT DEFAULT '2026-12-28'",
+  "ALTER TABLE designs ADD COLUMN design_code TEXT",
+  "ALTER TABLE designs ADD COLUMN audience TEXT DEFAULT 'For Him'",
+  "ALTER TABLE designs ADD COLUMN available_colors TEXT",
+  "ALTER TABLE designs ADD COLUMN status TEXT DEFAULT 'Active'",
+  "ALTER TABLE materials ADD COLUMN material_code TEXT",
+  "ALTER TABLE materials ADD COLUMN supplier_id TEXT",
+  "ALTER TABLE materials ADD COLUMN location TEXT DEFAULT 'Main Store'",
+];
+for (const sql of safeAlters) {
+  try {
+    db.exec(sql);
+  } catch {
+    // Column already exists
+  }
+}
+
+export function logAudit(actor, action, module, details = '') {
+  try {
+    db.prepare(
+      'INSERT INTO audit_logs (id, actor, action, module, details) VALUES (?, ?, ?, ?, ?)'
+    ).run(`aud_${crypto.randomUUID().slice(0, 8)}`, actor || 'System', action, module, details);
+  } catch {
+    // Non-blocking audit log
+  }
+}
 
 function seedIfEmpty() {
   const userCount = db.prepare('SELECT COUNT(*) AS cnt FROM users').get().cnt;
-  if (userCount > 0) return;
+  if (userCount === 0) {
+    const insUser = db.prepare(`
+      INSERT INTO users (id, username, email, full_name, first_name, initials, role, branch, password_hash)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insUser.run('usr_1', 'admin', 'admin@houseoftailors.com', 'Sinethyaa K.', 'Sinethyaa', 'SK', 'Admin', 'Colombo 07 - Flagship', hashPassword('tailor1977'));
+    insUser.run('usr_2', 'tailor', 'staff@houseoftailors.com', 'Kamal Perera', 'Kamal', 'KP', 'Tailor', 'Colombo 07 - Flagship', hashPassword('bespoke1977'));
+    insUser.run('usr_3', 'cashier', 'cashier@houseoftailors.com', 'Dilani Fernando', 'Dilani', 'DF', 'Cashier', 'Colombo 03 - Liberty', hashPassword('cashier1977'));
+  }
 
-  const insertUser = db.prepare(`
-    INSERT INTO users (id, username, email, full_name, first_name, initials, role, password_hash)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM employees').get().cnt === 0) {
+    const insEmp = db.prepare(`
+      INSERT INTO employees (id, emp_code, full_name, role, phone, email, branch, salary, status, joined_date, attendance_rate)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insEmp.run('emp_1', 'EMP-001', 'Sinethyaa K.', 'Administrator', '+94 77 100 1000', 'admin@houseoftailors.com', 'Colombo 07 - Flagship', 185000, 'Active', '2019-03-10', 99);
+    insEmp.run('emp_2', 'EMP-002', 'Kamal Perera', 'Tailor', '+94 77 200 2000', 'kamal@houseoftailors.com', 'Colombo 07 - Flagship', 125000, 'Active', '2016-07-01', 98);
+    insEmp.run('emp_3', 'EMP-003', 'Nadeesha Kumari', 'Tailor', '+94 71 300 3000', 'nadeesha@houseoftailors.com', 'Colombo 07 - Flagship', 118000, 'Active', '2021-01-15', 97);
+    insEmp.run('emp_4', 'EMP-004', 'Saman Jayawardena', 'Production Staff', '+94 76 400 4000', 'saman@houseoftailors.com', 'Colombo 03 - Liberty', 85000, 'Active', '2022-05-20', 95);
+    insEmp.run('emp_5', 'EMP-005', 'Dilani Fernando', 'Cashier', '+94 77 500 5000', 'dilani@houseoftailors.com', 'Colombo 03 - Liberty', 78000, 'Active', '2023-02-11', 99);
+    insEmp.run('emp_6', 'EMP-006', 'Kasun Silva', 'Delivery Staff', '+94 75 600 6000', 'kasun@houseoftailors.com', 'Colombo 07 - Flagship', 68000, 'Active', '2024-01-08', 96);
+  }
 
-  insertUser.run(
-    'usr_1',
-    'admin',
-    'admin@houseoftailors.com',
-    'Sinethyaa K.',
-    'Sinethyaa',
-    'SK',
-    'Admin',
-    hashPassword('tailor1977')
-  );
-  insertUser.run(
-    'usr_2',
-    'tailor',
-    'staff@houseoftailors.com',
-    'Kamal Perera',
-    'Kamal',
-    'KP',
-    'Master Tailor',
-    hashPassword('bespoke1977')
-  );
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM suppliers').get().cnt === 0) {
+    const insSup = db.prepare(`
+      INSERT INTO suppliers (id, supplier_code, name, contact_person, phone, email, address, category, balance_due)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insSup.run('sup_1', 'SUP-001', 'Lanka Looms Ltd', 'Rohan Wijesinghe', '+94 11 234 5678', 'sales@lankalooms.lk', 'Pettah, Colombo 11', 'Fabrics', 145000);
+    insSup.run('sup_2', 'SUP-002', 'Heritage Silks', 'Anoma De Silva', '+94 11 345 6789', 'orders@heritagesilks.lk', 'Kandy Road, Kadawatha', 'Fabrics', 62000);
+    insSup.run('sup_3', 'SUP-003', 'Colombo Trims & Buttons', 'Fawaz Careem', '+94 11 456 7890', 'info@colombotrims.lk', 'Main Street, Colombo 11', 'Accessories', 0);
+  }
 
-  const insertCustomer = db.prepare(`
-    INSERT INTO customers (id, full_name, phone, email, address, gender, preferences, loyalty_points)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM customers').get().cnt === 0) {
+    const insCus = db.prepare(`
+      INSERT INTO customers (id, customer_code, full_name, phone, email, address, gender, preferences, loyalty_points, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insCus.run('cus_1', 'CUS-1001', 'Nimal Perera', '+94 77 123 4567', 'nimal@example.com', '42 Ward Place, Colombo 07', 'Men', 'Slim fit, Italian notch lapel', 120, 'Active');
+    insCus.run('cus_2', 'CUS-1002', 'Tharushi Silva', '+94 77 234 5678', 'tharushi@example.com', '18 Galle Road, Colombo 03', 'Women', 'Pure silk lining preferred', 210, 'Active');
+    insCus.run('cus_3', 'CUS-1003', 'Ruwan Karunaratne', '+94 71 345 6789', 'ruwan@example.com', '115 Peradeniya Rd, Kandy', 'Men', 'Classic single pleat trousers', 85, 'Active');
+    insCus.run('cus_4', 'CUS-1004', 'Malsha Jayasinghe', '+94 76 456 7890', 'malsha@example.com', '9 Lighthouse St, Galle Fort', 'Women', 'Boat neck custom blouses', 150, 'Active');
+  }
 
-  insertCustomer.run('cus_1', 'Nimal Perera', '+94 77 123 4567', 'nimal@example.com', 'Colombo 07', 'Men', 'Slim fit, Italian lapel', 120);
-  insertCustomer.run('cus_2', 'Tharushi Silva', '+94 77 234 5678', 'tharushi@example.com', 'Colombo 03', 'Women', 'Silk lining preferred', 210);
-  insertCustomer.run('cus_3', 'Ruwan Karunaratne', '+94 71 345 6789', 'ruwan@example.com', 'Kandy', 'Men', 'Classic pleat trousers', 85);
-  insertCustomer.run('cus_4', 'Malsha Jayasinghe', '+94 76 456 7890', 'malsha@example.com', 'Galle', 'Women', 'Boat neck blouses', 150);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM measurements').get().cnt === 0) {
+    const insMea = db.prepare(`
+      INSERT INTO measurements (id, customer_id, profile_name, gender, garment_type, unit, chest, waist, hip, shoulder, sleeve_length, neck, inseam, outseam, garment_length, recorded_by, notes, measured_date)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insMea.run('mea_1', 'cus_1', 'Nimal - Formal Suit', 'Men', 'Formal Suit', 'inches', 40, 34, 39, 18.5, 25, 15.5, 31, 41.5, 29.5, 'Kamal Perera', 'Slight right shoulder slope', '2026-12-26');
+    insMea.run('mea_2', 'cus_2', 'Tharushi - Evening Dress', 'Women', 'Designer Wear', 'inches', 35, 28, 38, 15, 22, 13.5, null, null, 42, 'Nadeesha Kumari', 'High waist dart, concealed zip', '2026-12-24');
+    insMea.run('mea_3', 'cus_3', 'Ruwan - Formal Trouser', 'Men', 'Trouser', 'inches', null, 36, 41, null, null, null, 30.5, 41, null, 'Kamal Perera', '1.5 inch cuff hem', '2026-12-27');
+  }
 
-  const insertDesign = db.prepare(`
-    INSERT INTO designs (id, name, category, base_price, default_fabric, color, description)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM designs').get().cnt === 0) {
+    const insDes = db.prepare(`
+      INSERT INTO designs (id, design_code, name, audience, category, base_price, default_fabric, available_colors, status, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insDes.run('des_1', 'DES-H01', 'Savile Two-Piece Formal Suit', 'For Him', 'Formal Suits', 45000, 'Super 120s Wool', 'Midnight Navy, Charcoal, Jet Black', 'Active', 'Bespoke two-piece notch lapel suit with hand-finished pick stitching');
+    insDes.run('des_2', 'DES-H02', 'Colombo Linen Resort Shirt', 'For Him', 'Linen Shirts', 11500, 'Belgian Linen', 'Ivory, Sandstone, Olive', 'Active', 'Breathable tailored linen shirt with mother-of-pearl buttons');
+    insDes.run('des_3', 'DES-H03', 'Classic Tailored Trousers', 'For Him', 'Formal Trousers', 14500, 'Wool Blend', 'Charcoal, Navy, Espresso', 'Active', 'Clean tailored straight-cut formal trousers');
+    insDes.run('des_4', 'DES-H04', 'Bespoke Selvedge Denim', 'For Him', 'Denims', 16500, 'Japanese Selvedge Denim', 'Indigo, Raw Black', 'Active', 'Custom fitted selvedge denim with brass hardware');
+    insDes.run('des_5', 'DES-W01', 'Emerald Silk Evening Dress', 'For Her', 'Women\'s Designer Wear', 32000, 'Silk Crepe', 'Emerald, Champagne Gold, Ruby', 'Active', 'Tailored evening silhouette with draped bodice');
+    insDes.run('des_6', 'DES-W02', 'Ivory Raw Silk Blouse', 'For Her', 'Blouses', 9500, 'Raw Silk', 'Ivory, Gold, Crimson', 'Active', 'Custom fitted saree/formal blouse with delicate piping');
+    insDes.run('des_7', 'DES-W03', 'Pleated Midi Skirt', 'For Her', 'Skirts', 13500, 'Crepe Georgette', 'Black, Taupe, Navy', 'Active', 'Structured high-waist pleated midi skirt');
+  }
 
-  insertDesign.run('des_1', 'Formal Suit (2-Piece)', 'Formal Suits', 45000, 'Super 120s Wool', 'Midnight Navy', 'Bespoke two-piece notch lapel suit');
-  insertDesign.run('des_2', 'Designer Dress', 'Womens Designer Wear', 32000, 'Silk Crepe', 'Emerald', 'Tailored evening silhouette');
-  insertDesign.run('des_3', 'Formal Trousers', 'Formal Trousers', 14500, 'Wool Blend', 'Charcoal', 'Clean tailored straight-cut trousers');
-  insertDesign.run('des_4', 'Blouse (Custom)', 'Blouses', 9500, 'Raw Silk', 'Ivory', 'Custom fitted blouse with piping');
-  insertDesign.run('des_5', 'Linen Shirt', 'Linen Shirts', 11500, 'Belgian Linen', 'Sandstone', 'Breathable tailored casual shirt');
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM materials').get().cnt === 0) {
+    const insMat = db.prepare(`
+      INSERT INTO materials (id, material_code, name, category, unit, quantity, reorder_level, unit_cost, supplier_id, supplier_name, location)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insMat.run('mat_1', 'MAT-001', 'Midnight Navy Super 120s Wool', 'Fabrics', 'meters', 48, 15, 6500, 'sup_1', 'Lanka Looms Ltd', 'Rack A1');
+    insMat.run('mat_2', 'MAT-002', 'Ivory Raw Silk', 'Fabrics', 'meters', 22, 10, 4200, 'sup_2', 'Heritage Silks', 'Rack B2');
+    insMat.run('mat_3', 'MAT-003', 'Gold Horn Suit Buttons', 'Buttons', 'pcs', 340, 100, 120, 'sup_3', 'Colombo Trims & Buttons', 'Drawer C4');
+    insMat.run('mat_4', 'MAT-004', 'Gutermann Navy Thread', 'Threads', 'spools', 12, 20, 450, 'sup_3', 'Colombo Trims & Buttons', 'Shelf D1');
+    insMat.run('mat_5', 'MAT-005', 'Bemberg Cupro Suit Lining', 'Linings', 'meters', 8, 15, 1850, 'sup_1', 'Lanka Looms Ltd', 'Rack A3');
+    insMat.run('mat_6', 'MAT-006', 'YKK Concealed Dress Zippers', 'Zippers', 'pcs', 65, 25, 190, 'sup_3', 'Colombo Trims & Buttons', 'Drawer C2');
+  }
 
-  const insertMaterial = db.prepare(`
-    INSERT INTO materials (id, name, category, unit, quantity, reorder_level, unit_cost, supplier_name)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM orders').get().cnt === 0) {
+    const insOrd = db.prepare(`
+      INSERT INTO orders (id, order_no, customer_id, assigned_tailor_id, design_id, measurement_id, garment_category, garment_type, fabric, color, quantity, order_date, due_date, priority, status, total_amount, advance_paid, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insOrd.run('ord_1', 'HOT-2026-1048', 'cus_1', 'emp_2', 'des_1', 'mea_1', 'For Him', 'Formal Suit (2-Piece)', 'Super 120s Wool', 'Midnight Navy', 1, '2026-12-26', '2027-01-05', 'High', 'In Production', 45000, 20000, '2-piece formal navy suit with gold monogram lining');
+    insOrd.run('ord_2', 'HOT-2026-1047', 'cus_2', 'emp_3', 'des_5', 'mea_2', 'For Her', 'Designer Dress', 'Silk Crepe', 'Emerald', 1, '2026-12-24', '2027-01-02', 'Normal', 'Ready for Delivery', 32000, 32000, 'Evening dress ready for customer pickup');
+    insOrd.run('ord_3', 'HOT-2026-1046', 'cus_3', 'emp_2', 'des_3', 'mea_3', 'For Him', 'Formal Trousers', 'Wool Blend', 'Charcoal', 1, '2026-12-27', '2027-01-06', 'Normal', 'In Production', 14500, 7000, 'Charcoal formal trousers with cuff');
+    insOrd.run('ord_4', 'HOT-2026-1045', 'cus_4', 'emp_3', 'des_6', null, 'For Her', 'Blouse (Custom)', 'Raw Silk', 'Ivory', 1, '2026-12-20', '2026-12-29', 'Normal', 'Completed', 9500, 9500, 'Custom ivory blouse delivered');
+  }
 
-  insertMaterial.run('mat_1', 'Midnight Navy Super 120s Wool', 'Fabric', 'meters', 48, 15, 6500, 'Lanka Looms Ltd');
-  insertMaterial.run('mat_2', 'Ivory Raw Silk', 'Fabric', 'meters', 22, 10, 4200, 'Heritage Silks');
-  insertMaterial.run('mat_3', 'Gold Horn Suit Buttons', 'Accessories', 'pcs', 340, 100, 120, 'Colombo Trims');
-  insertMaterial.run('mat_4', 'Gutermann Navy Thread', 'Thread', 'spools', 18, 20, 450, 'Colombo Trims');
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM production_tasks').get().cnt === 0) {
+    const insProd = db.prepare(`
+      INSERT INTO production_tasks (id, production_code, order_id, tailor_id, stage, progress_pct, start_date, expected_date, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insProd.run('prd_1', 'PRD-2026-01', 'ord_1', 'emp_2', 'Stitching', 58, '2026-12-26', '2027-01-04', 'Jacket canvas & lapel basting in progress');
+    insProd.run('prd_2', 'PRD-2026-02', 'ord_2', 'emp_3', 'Ready for Delivery', 100, '2026-12-24', '2027-01-01', 'Passed final steam & quality inspection');
+    insProd.run('prd_3', 'PRD-2026-03', 'ord_3', 'emp_2', 'Fabric Cutting', 35, '2026-12-27', '2027-01-05', 'Pattern laid and cut');
+  }
 
-  const insertMeasurement = db.prepare(`
-    INSERT INTO measurements (id, customer_id, profile_name, gender, garment_type, chest, waist, hip, shoulder, sleeve_length, neck, inseam, garment_length, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM alterations').get().cnt === 0) {
+    db.prepare(`
+      INSERT INTO alterations (id, alteration_no, order_id, assigned_tailor_id, garment, requirements, charge, deadline, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run('alt_1', 'ALT-2026-012', 'ord_4', 'emp_3', 'Blouse (Custom)', 'Take in side seams by 0.5 inches', 1200, '2026-12-31', 'In Progress');
+  }
 
-  insertMeasurement.run('mea_1', 'cus_1', 'Nimal - Formal Suit', 'Men', 'Suit', 40, 34, 39, 18.5, 25, 15.5, 31, 29.5, 'Slight right shoulder slope');
-  insertMeasurement.run('mea_2', 'cus_2', 'Tharushi - Evening Dress', 'Women', 'Dress', 35, 28, 38, 15, 22, 13.5, null, 42, 'High waist dart');
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM deliveries').get().cnt === 0) {
+    const insDel = db.prepare(`
+      INSERT INTO deliveries (id, delivery_no, order_id, delivery_type, address, delivery_person, scheduled_date, status, confirmed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insDel.run('del_1', 'DEL-2026-081', 'ord_2', 'Customer Pickup', 'Colombo 07 - Flagship', 'Front Desk', '2027-01-02', 'Scheduled', null);
+    insDel.run('del_2', 'DEL-2026-080', 'ord_4', 'Doorstep Delivery', '9 Lighthouse St, Galle Fort', 'Kasun Silva', '2026-12-29', 'Delivered', '2026-12-29 16:30:00');
+  }
 
-  const insertOrder = db.prepare(`
-    INSERT INTO orders (id, order_no, customer_id, assigned_tailor_id, order_date, due_date, priority, status, total_amount, advance_paid, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM invoices').get().cnt === 0) {
+    const insInv = db.prepare(`
+      INSERT INTO invoices (id, invoice_no, order_id, customer_id, items_json, subtotal, discount, tax, grand_total, paid_amount, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insInv.run('inv_1', 'INV-2026-0501', 'ord_1', 'cus_1', JSON.stringify([{ name: 'Formal Suit (2-Piece)', qty: 1, price: 45000 }]), 45000, 0, 0, 45000, 20000, 'Partial');
+    insInv.run('inv_2', 'INV-2026-0502', 'ord_2', 'cus_2', JSON.stringify([{ name: 'Designer Dress', qty: 1, price: 32000 }]), 32000, 0, 0, 32000, 32000, 'Paid');
+    insInv.run('inv_3', 'INV-2026-0503', 'ord_3', 'cus_3', JSON.stringify([{ name: 'Formal Trousers', qty: 1, price: 14500 }]), 14500, 0, 0, 14500, 7000, 'Partial');
+    insInv.run('inv_4', 'INV-2026-0504', 'ord_4', 'cus_4', JSON.stringify([{ name: 'Blouse (Custom)', qty: 1, price: 9500 }]), 9500, 0, 0, 9500, 9500, 'Paid');
+  }
 
-  insertOrder.run('ord_1', 'HOT-2026-1048', 'cus_1', 'usr_2', '2026-12-26', '2027-01-05', 'High', 'In Production', 45000, 20000, '2-piece formal navy suit');
-  insertOrder.run('ord_2', 'HOT-2026-1047', 'cus_2', 'usr_2', '2026-12-24', '2027-01-02', 'Normal', 'Ready for Delivery', 32000, 32000, 'Designer dress ready for pickup');
-  insertOrder.run('ord_3', 'HOT-2026-1046', 'cus_3', 'usr_2', '2026-12-27', '2027-01-06', 'Normal', 'In Production', 14500, 7000, 'Charcoal formal trousers');
-  insertOrder.run('ord_4', 'HOT-2026-1045', 'cus_4', 'usr_2', '2026-12-20', '2026-12-29', 'Normal', 'Completed', 9500, 9500, 'Custom ivory blouse');
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM payments').get().cnt === 0) {
+    const insPay = db.prepare(`
+      INSERT INTO payments (id, receipt_no, order_id, invoice_id, customer_id, amount, payment_type, method, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insPay.run('pay_1', 'RCP-2026-0901', 'ord_1', 'inv_1', 'cus_1', 20000, 'Advance', 'Card', 'Initial booking advance');
+    insPay.run('pay_2', 'RCP-2026-0902', 'ord_2', 'inv_2', 'cus_2', 32000, 'Final', 'Cash', 'Paid in full');
+    insPay.run('pay_3', 'RCP-2026-0903', 'ord_3', 'inv_3', 'cus_3', 7000, 'Advance', 'Bank Transfer', '50% advance');
+    insPay.run('pay_4', 'RCP-2026-0904', 'ord_4', 'inv_4', 'cus_4', 9500, 'Final', 'Cash', 'Settled at pickup');
+  }
 
-  const insertItem = db.prepare(`
-    INSERT INTO order_items (id, order_id, design_id, measurement_id, garment_name, quantity, unit_price)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM expenses').get().cnt === 0) {
+    const insExp = db.prepare(`
+      INSERT INTO expenses (id, expense_date, category, description, amount, payment_method, receipt_ref)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    insExp.run('exp_1', '2026-12-28', 'Utilities', 'Colombo 07 Showroom Electricity', 24500, 'Bank Transfer', 'CEB-1228');
+    insExp.run('exp_2', '2026-12-27', 'Equipment Maintenance', 'Juki Overlock Machine Servicing', 8500, 'Cash', 'SRV-881');
+    insExp.run('exp_3', '2026-12-25', 'Fabric Purchase', 'Emergency Lining Restock', 18000, 'Card', 'LL-442');
+  }
 
-  insertItem.run('itm_1', 'ord_1', 'des_1', 'mea_1', 'Formal Suit (2-Piece)', 1, 45000);
-  insertItem.run('itm_2', 'ord_2', 'des_2', 'mea_2', 'Designer Dress', 1, 32000);
-  insertItem.run('itm_3', 'ord_3', 'des_3', null, 'Formal Trousers', 1, 14500);
-  insertItem.run('itm_4', 'ord_4', 'des_4', null, 'Blouse (Custom)', 1, 9500);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM appointments').get().cnt === 0) {
+    const insApp = db.prepare(`
+      INSERT INTO appointments (id, customer_id, appointment_type, appointment_date, appointment_time, assigned_staff, status, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insApp.run('app_1', 'cus_1', 'Customer Fitting', '2027-01-02', '10:30', 'Kamal Perera', 'Scheduled', 'First basted suit fitting');
+    insApp.run('app_2', 'cus_2', 'Collection Appointment', '2027-01-02', '15:00', 'Sinethyaa K.', 'Scheduled', 'Final gown collection');
+    insApp.run('app_3', 'cus_3', 'Measurement Appointment', '2027-01-03', '11:00', 'Kamal Perera', 'Scheduled', 'New linen shirt measurements');
+  }
 
-  const insertPayment = db.prepare(`
-    INSERT INTO payments (id, order_id, amount, payment_type, method)
-    VALUES (?, ?, ?, ?, ?)
-  `);
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM branches').get().cnt === 0) {
+    const insBr = db.prepare(`INSERT INTO branches (id, name, city, phone, address, is_main) VALUES (?, ?, ?, ?, ?, ?)`);
+    insBr.run('br_1', 'Colombo 07 - Flagship', 'Colombo', '+94 11 269 1977', '77 Rosmead Place, Colombo 07', 1);
+    insBr.run('br_2', 'Colombo 03 - Liberty', 'Colombo', '+94 11 257 1977', '24 Galle Road, Colombo 03', 0);
+  }
 
-  insertPayment.run('pay_1', 'ord_1', 20000, 'Advance', 'Card');
-  insertPayment.run('pay_2', 'ord_2', 32000, 'Final', 'Cash');
-  insertPayment.run('pay_3', 'ord_3', 7000, 'Advance', 'Bank Transfer');
-  insertPayment.run('pay_4', 'ord_4', 9500, 'Final', 'Cash');
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM system_settings').get().cnt === 0) {
+    const insSet = db.prepare(`INSERT INTO system_settings (key, value) VALUES (?, ?)`);
+    insSet.run('company_name', 'HOUSE OF TAILORS');
+    insSet.run('established', '1977');
+    insSet.run('currency', 'LKR');
+    insSet.run('tax_rate', '0');
+    insSet.run('invoice_prefix', 'INV-2026-');
+    insSet.run('order_prefix', 'HOT-2026-');
+    insSet.run('sms_notifications', 'true');
+  }
+
+  if (db.prepare('SELECT COUNT(*) AS cnt FROM audit_logs').get().cnt === 0) {
+    logAudit('Sinethyaa K.', 'System Initialized', 'Settings', 'House of Tailors ERP database seeded');
+    logAudit('Kamal Perera', 'Updated Stage', 'Production', 'HOT-2026-1048 moved to Stitching (58%)');
+  }
 }
 
 seedIfEmpty();
