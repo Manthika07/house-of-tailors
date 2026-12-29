@@ -1003,6 +1003,135 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS promotion_campaigns (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    campaign_type TEXT NOT NULL DEFAULT 'Percentage Discount',
+    discount_value REAL NOT NULL DEFAULT 0,
+    min_purchase REAL NOT NULL DEFAULT 0,
+    max_discount REAL DEFAULT 0,
+    target_audience TEXT DEFAULT 'All Customers',
+    applicable_products TEXT DEFAULT 'All Products',
+    eligible_branches TEXT DEFAULT 'All Branches',
+    max_redemptions INTEGER DEFAULT 0,
+    redemption_count INTEGER NOT NULL DEFAULT 0,
+    total_discount_given REAL NOT NULL DEFAULT 0,
+    campaign_sales REAL NOT NULL DEFAULT 0,
+    is_stackable INTEGER NOT NULL DEFAULT 0,
+    coupon_required INTEGER NOT NULL DEFAULT 0,
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promotion_redemptions (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES promotion_campaigns(id) ON DELETE CASCADE,
+    invoice_id TEXT,
+    customer_id TEXT,
+    discount_amount REAL NOT NULL DEFAULT 0,
+    order_amount REAL NOT NULL DEFAULT 0,
+    redeemed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_tiers (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    min_lifetime_spend REAL NOT NULL DEFAULT 0,
+    discount_pct REAL NOT NULL DEFAULT 0,
+    points_multiplier REAL NOT NULL DEFAULT 1,
+    benefits TEXT,
+    validity_months INTEGER DEFAULT 12,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_memberships (
+    id TEXT PRIMARY KEY,
+    member_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT UNIQUE NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    tier_id TEXT REFERENCES loyalty_tiers(id),
+    points_balance INTEGER NOT NULL DEFAULT 0,
+    lifetime_earned INTEGER NOT NULL DEFAULT 0,
+    lifetime_redeemed INTEGER NOT NULL DEFAULT 0,
+    expiry_date TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    joined_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_points_ledger (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    tx_type TEXT NOT NULL,
+    points INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    invoice_id TEXT,
+    reason TEXT NOT NULL,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_rewards (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    reward_type TEXT NOT NULL DEFAULT 'Fixed Discount Voucher',
+    points_required INTEGER NOT NULL DEFAULT 100,
+    value_lkr REAL NOT NULL DEFAULT 0,
+    description TEXT,
+    redemption_limit INTEGER DEFAULT 0,
+    redeemed_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS support_tickets (
+    id TEXT PRIMARY KEY,
+    ticket_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT REFERENCES customers(id) ON DELETE SET NULL,
+    customer_name TEXT,
+    contact_number TEXT,
+    email TEXT,
+    category TEXT NOT NULL DEFAULT 'General Enquiry',
+    subject TEXT NOT NULL,
+    description TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'Medium',
+    order_id TEXT,
+    invoice_id TEXT,
+    assigned_staff TEXT DEFAULT 'Sinethyaa K.',
+    department TEXT DEFAULT 'Customer Service',
+    due_date TEXT,
+    status TEXT NOT NULL DEFAULT 'New',
+    resolution_note TEXT,
+    satisfaction_score INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS support_messages (
+    id TEXT PRIMARY KEY,
+    ticket_id TEXT NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+    sender_name TEXT NOT NULL,
+    sender_type TEXT NOT NULL DEFAULT 'Staff',
+    is_internal INTEGER NOT NULL DEFAULT 0,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS support_knowledge_articles (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    content TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Published',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),

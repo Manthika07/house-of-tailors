@@ -151,6 +151,28 @@ import { AppointmentHistoryScreen, AppointmentRemindersScreen, CustomerAppointme
 import ReportsDashboardScreen from './modules/reports/ReportsDashboardScreen';
 import { ReportsHubScreen, ReportViewerScreen } from './modules/reports/ReportsHubAndViewer';
 import { CustomReportBuilderScreen, ExportHistoryScreen, FinancialSummaryScreen, ReportComparisonScreen, SavedReportsScreen, ScheduledReportsScreen } from './modules/reports/ReportsAdvancedScreens';
+import {
+  PromotionDetailScreen,
+  PromotionFormScreen,
+  PromotionsDashboardScreen,
+  PromotionsListScreen,
+} from './modules/growth/PromotionsScreens';
+import {
+  LoyaltyDashboardScreen,
+  LoyaltyMemberDetailScreen,
+  LoyaltyMembersScreen,
+  LoyaltyRewardsScreen,
+  LoyaltyTiersScreen,
+  LoyaltyTransactionsScreen,
+} from './modules/growth/LoyaltyScreens';
+import {
+  SupportCreateTicketScreen,
+  SupportDashboardScreen,
+  SupportKnowledgeBaseScreen,
+  SupportLiveChatNoticeScreen,
+  SupportTicketDetailScreen,
+  SupportTicketsListScreen,
+} from './modules/growth/SupportScreens';
 
 function AppRoutes({ user }) {
   const { path } = useRouter();
@@ -511,6 +533,39 @@ function AppRoutes({ user }) {
   if (path === '/settings/general') return <GeneralSettingsScreen />;
   if (path === '/settings/notifications') return <NotificationsSettingsScreen />;
   if (path === '/settings/system') return <SystemConfigScreen />;
+
+  // Promotion Campaigns (Advanced POS Add-on)
+  if (path === '/promotions/dashboard' || path === '/promotions/analytics') return <PromotionsDashboardScreen />;
+  if (path === '/promotions') return <PromotionsListScreen />;
+  if (path === '/promotions/create' || path === '/promotions/new') return <PromotionFormScreen />;
+  if (path === '/promotions/active') return <PromotionsListScreen statusFilter="Active" />;
+  if (path === '/promotions/scheduled') return <PromotionsListScreen statusFilter="Scheduled" />;
+  if (path === '/promotions/expired') return <PromotionsListScreen statusFilter="Expired" />;
+  m = matchPath('/promotions/:id/edit', path);
+  if (m) return <PromotionFormScreen campaignId={m.id} />;
+  m = matchPath('/promotions/:id', path);
+  if (m) return <PromotionDetailScreen campaignId={m.id} />;
+
+  // Customer Loyalty & Discounts (Advanced POS Add-on)
+  if (path === '/loyalty/dashboard' || path === '/loyalty/analytics') return <LoyaltyDashboardScreen />;
+  if (path === '/loyalty/members') return <LoyaltyMembersScreen />;
+  m = matchPath('/loyalty/members/:customerId', path);
+  if (m) return <LoyaltyMemberDetailScreen customerId={m.customerId} />;
+  if (path === '/loyalty/tiers' || path === '/loyalty/discounts') return <LoyaltyTiersScreen />;
+  if (path === '/loyalty/points' || path === '/loyalty/transactions') return <LoyaltyTransactionsScreen />;
+  if (path === '/loyalty/rewards') return <LoyaltyRewardsScreen />;
+
+  // Customer Support Centre (Advanced POS Add-on)
+  if (path === '/support/dashboard') return <SupportDashboardScreen />;
+  if (path === '/support/tickets' || path === '/support/history') return <SupportTicketsListScreen />;
+  if (path === '/support/create' || path === '/support/new') return <SupportCreateTicketScreen />;
+  if (path === '/support/enquiries') return <SupportTicketsListScreen categoryFilter="Enquiry" title="Customer Enquiries" />;
+  if (path === '/support/complaints') return <SupportTicketsListScreen categoryFilter="Complaint" title="Customer Complaints" />;
+  if (path === '/support/service-requests') return <SupportTicketsListScreen categoryFilter="Alteration" title="Service & Alteration Requests" />;
+  if (path === '/support/live-chat') return <SupportLiveChatNoticeScreen />;
+  if (path === '/support/knowledge-base') return <SupportKnowledgeBaseScreen />;
+  m = matchPath('/support/tickets/:id', path);
+  if (m) return <SupportTicketDetailScreen ticketId={m.id} />;
 
   return <DashboardOverviewScreen user={user} />;
 }

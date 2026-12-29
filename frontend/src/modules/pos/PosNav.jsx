@@ -17,6 +17,9 @@ export const POS_NAV_ITEMS = [
   { label: 'Shifts', path: '/pos/shifts' },
   { label: 'Sales History', path: '/pos/history' },
   { label: 'Receipts', path: '/pos/receipts' },
+  { label: 'Promotions', path: '/promotions/dashboard' },
+  { label: 'Loyalty', path: '/loyalty/dashboard' },
+  { label: 'Support', path: '/support/dashboard' },
 ];
 
 export default function PosNav() {

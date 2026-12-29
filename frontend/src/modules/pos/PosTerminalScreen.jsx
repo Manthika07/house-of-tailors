@@ -46,6 +46,8 @@ export default function PosTerminalScreen() {
   // Customer & Live Preview
   const [customerId, setCustomerId] = useState('');
   const [cusPreview, setCusPreview] = useState(null);
+  const [growthCtx, setGrowthCtx] = useState({ activePromos: [], member: null, openTickets: [], rewards: [] });
+  const [appliedPromo, setAppliedPromo] = useState(null);
 
   // Cart & Pricing
   const [cart, setCart] = useState([]);
@@ -92,10 +94,16 @@ export default function PosTerminalScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  // Load live customer preview whenever customer changes
+  // Load live customer preview + growth context whenever customer changes
   useEffect(() => {
-    if (!customerId) { setCusPreview(null); return; }
+    setAppliedPromo(null);
+    if (!customerId) {
+      setCusPreview(null);
+      setGrowthCtx({ activePromos: [], member: null, openTickets: [], rewards: [] });
+      return;
+    }
     api.get(`/api/pos/customer-preview/${customerId}`).then(setCusPreview).catch(() => setCusPreview(null));
+    api.get(`/api/growth/pos-context/${customerId}`).then(setGrowthCtx).catch(() => setGrowthCtx({ activePromos: [], member: null, openTickets: [], rewards: [] }));
   }, [customerId]);
 
   // Keyboard shortcuts: F2 focus search, F8 hold sale, F9 checkout
@@ -205,6 +213,41 @@ export default function PosTerminalScreen() {
     return { subtotal, itemDisc, invDisc, tax, rate, inclusive, delChg, grandTotal };
   }, [cart, selectedDiscountRule, manualDiscount, selectedTaxRule, deliveryCharge]);
 
+  const cartSubtotal = useMemo(() => r2(cart.reduce((s, it) => s + Number(it.qty || 1) * Number(it.price || 0), 0)), [cart]);
+
+  const eligiblePromos = useMemo(() => {
+    return (growthCtx.activePromos || []).filter((p) => cartSubtotal >= Number(p.min_purchase || 0));
+  }, [growthCtx.activePromos, cartSubtotal]);
+
+  function applyPromoCampaign(promo) {
+    if (!promo) return;
+    const base = Math.max(0, cartSubtotal - r2(cart.reduce((s, it) => s + Math.min(Number(it.qty || 1) * Number(it.price || 0), Number(it.discount || 0)), 0)));
+    let disc = 0;
+    if (String(promo.campaign_type || '').toLowerCase().includes('percent')) {
+      disc = r2((base * Number(promo.discount_value || 0)) / 100);
+    } else {
+      disc = r2(promo.discount_value || 0);
+    }
+    if (Number(promo.max_discount || 0) > 0) disc = Math.min(disc, Number(promo.max_discount));
+    disc = Math.min(base, disc);
+    // Do not combine incompatible non-stackable offers
+    if (!promo.is_stackable) {
+      setDiscountRuleId('');
+    }
+    setManualDiscount(String(disc));
+    setAppliedPromo(promo);
+    setNotes((prev) => {
+      const tag = `[Promo: ${promo.code} - ${formatLKR(disc)}]`;
+      return prev.includes(promo.code) ? prev : `${prev ? `${prev} ` : ''}${tag}`;
+    });
+    setMsg(`Applied promotion ${promo.code} (${promo.name}): −${formatLKR(disc)}${promo.is_stackable ? '' : ' (non-stackable; replaced rule discount)'}`);
+  }
+
+  function clearAppliedPromo() {
+    setAppliedPromo(null);
+    setManualDiscount('');
+  }
+
   async function holdSale() {
     if (cart.length === 0) return setErr('Cart is empty.');
     try {
@@ -239,7 +282,7 @@ export default function PosTerminalScreen() {
         notes,
         saveAsDraft,
       });
-      setCart([]); setNotes(''); setManualDiscount(''); setDiscountRuleId('');
+      setCart([]); setNotes(''); setManualDiscount(''); setDiscountRuleId(''); setAppliedPromo(null);
       if (goCheckout) navigate(`/pos/checkout/${res.invoice.id}`);
       else navigate(`/pos/invoices/${res.invoice.id}`);
     } catch (ex) { setErr(ex.message); } finally { setSaving(false); }
@@ -406,7 +449,76 @@ export default function PosTerminalScreen() {
               <div className="apos-customer-metrics">
                 <div><div style={{ color: '#7D786E' }}>Balance Due</div><strong style={{ color: cusPreview.stats.outstandingBalance > 0 ? '#B42318' : '#1F7A2B' }}>{formatLKR(cusPreview.stats.outstandingBalance)}</strong></div>
                 <div><div style={{ color: '#7D786E' }}>Advance Avail.</div><strong style={{ color: '#9B7520' }}>{formatLKR(cusPreview.stats.advanceTotal)}</strong></div>
-                <div><div style={{ color: '#7D786E' }}>Loyalty Pts</div><strong>{cusPreview.customer.loyalty_points || 0}</strong></div>
+                <div>
+                  <div style={{ color: '#7D786E' }}>Loyalty {growthCtx.member?.tier_name ? `(${growthCtx.member.tier_name})` : ''}</div>
+                  <strong>{growthCtx.member ? `${growthCtx.member.points_balance} pts` : `${cusPreview.customer.loyalty_points || 0} pts`}</strong>
+                </div>
+              </div>
+            )}
+            {customerId && (
+              <div style={{ marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {growthCtx.member && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', background: '#FDF8EC', border: '1px solid #E8D5A3', borderRadius: 6, padding: '0.28rem 0.5rem' }}>
+                    <span>
+                      <strong style={{ color: '#9B7520' }}>{growthCtx.member.tier_name || 'Member'}</strong>
+                      {' • '}
+                      {Number(growthCtx.member.discount_pct || 0)}% tier perk
+                      {growthCtx.rewards?.length > 0 && ` • ${growthCtx.rewards.filter((r) => growthCtx.member.points_balance >= r.points_required).length} reward(s)`}
+                    </span>
+                    <button type="button" onClick={() => navigate(`/loyalty/members/${customerId}`)} style={{ background: 'none', border: 0, color: '#9B7520', fontWeight: 700, cursor: 'pointer', fontSize: '0.7rem', padding: 0 }}>View</button>
+                  </div>
+                )}
+
+                {growthCtx.activePromos?.length > 0 && (
+                  <div style={{ background: '#F8F7F3', border: '1px solid #E5E0D5', borderRadius: 6, padding: '0.35rem 0.48rem', fontSize: '0.71rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+                      <strong style={{ color: '#171717' }}>
+                        Available Promotions ({eligiblePromos.length} eligible)
+                      </strong>
+                      {appliedPromo && (
+                        <button type="button" onClick={clearAppliedPromo} style={{ background: 'none', border: 0, color: '#B42318', fontSize: '0.68rem', cursor: 'pointer', fontWeight: 700, padding: 0 }}>
+                          Remove {appliedPromo.code}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
+                      {growthCtx.activePromos.slice(0, 3).map((p) => {
+                        const eligible = cartSubtotal >= Number(p.min_purchase || 0);
+                        const isApplied = appliedPromo?.id === p.id;
+                        return (
+                          <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, opacity: eligible ? 1 : 0.6 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ color: isApplied ? '#1F7A2B' : '#9B7520' }}>{p.code}</strong>
+                              <span style={{ color: '#5D5B55' }}>
+                                {' '}({String(p.campaign_type || '').toLowerCase().includes('percent') ? `${p.discount_value}%` : formatLKR(p.discount_value)})
+                                {!eligible && Number(p.min_purchase) > 0 ? ` • min ${formatLKR(p.min_purchase)}` : ''}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!eligible || cart.length === 0}
+                              onClick={() => applyPromoCampaign(p)}
+                              style={{ padding: '0.12rem 0.42rem', borderRadius: 4, border: `1px solid ${isApplied ? '#1F7A2B' : '#C49A3A'}`, background: isApplied ? '#EAF6EC' : '#FFFFFF', color: isApplied ? '#1F7A2B' : '#9B7520', fontSize: '0.66rem', fontWeight: 700, cursor: eligible && cart.length > 0 ? 'pointer' : 'not-allowed' }}
+                            >
+                              {isApplied ? 'Applied' : 'Apply'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {growthCtx.openTickets?.length > 0 ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.71rem', background: '#FEF3F2', border: '1px solid #FECDCA', color: '#B42318', borderRadius: 6, padding: '0.26rem 0.5rem' }}>
+                    <span><strong>{growthCtx.openTickets.length} Open Ticket{growthCtx.openTickets.length > 1 ? 's' : ''}:</strong> {growthCtx.openTickets[0].ticket_no}</span>
+                    <button type="button" onClick={() => navigate(`/support/tickets/${growthCtx.openTickets[0].id}`)} style={{ background: 'none', border: 0, color: '#B42318', fontWeight: 700, cursor: 'pointer', fontSize: '0.69rem', padding: 0, textDecoration: 'underline' }}>Open</button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button type="button" onClick={() => navigate('/support/create')} style={{ background: 'none', border: 0, color: '#6B6A65', fontSize: '0.68rem', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>+ Log Support Ticket</button>
+                  </div>
+                )}
               </div>
             )}
           </div>

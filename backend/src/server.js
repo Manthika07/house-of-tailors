@@ -19,6 +19,7 @@ import expensesMgmtRoutes from './routes/expenses.js';
 import reportsMgmtRoutes from './routes/reports.js';
 import appointmentsMgmtRoutes from './routes/appointments.js';
 import settingsMgmtRoutes from './routes/settings.js';
+import growthRoutes from './routes/growth.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -55,6 +56,7 @@ app.use('/api/expenses-mgmt', expensesMgmtRoutes);
 app.use('/api/reports-mgmt', reportsMgmtRoutes);
 app.use('/api/appointments-mgmt', appointmentsMgmtRoutes);
 app.use('/api/settings-mgmt', settingsMgmtRoutes);
+app.use('/api/growth', growthRoutes);
 app.use('/api', apiRoutes);
 
 app.use((err, _req, res, _next) => {
