@@ -141,11 +141,10 @@ import { AllSuppliersScreen, ArchivedSuppliersScreen, SupplierFormScreen, Suppli
 import { SupplierCategoriesScreen, SupplierMaterialDetailScreen, SupplierMaterialsScreen } from './modules/suppliers/SupplierCatalogScreens';
 import { GoodsReceivedScreen, SupplierInvoiceDetailScreen, SupplierInvoicesScreen, SupplierPOsScreen } from './modules/suppliers/SupplierProcurementScreens';
 import { SupplierHistoryScreen, SupplierPaymentsBridgeScreen, SupplierPerformanceScreen } from './modules/suppliers/SupplierAnalyticsScreens';
-import {
-  AppointmentFormScreen,
-  AppointmentListScreen,
-  SettingsScreen,
-} from './modules/AdminReportScreens';
+import { SettingsScreen } from './modules/AdminReportScreens';
+import AppointmentDashboardScreen from './modules/appointments/AppointmentDashboardScreen';
+import { AppointmentCalendarScreen, AppointmentDetailScreen, AppointmentFormScreen, AppointmentListScreen } from './modules/appointments/AppointmentCoreScreens';
+import { AppointmentHistoryScreen, AppointmentRemindersScreen, CustomerAppointmentsMgmtScreen, StaffAvailabilityScreen } from './modules/appointments/AppointmentOpsScreens';
 import ReportsDashboardScreen from './modules/reports/ReportsDashboardScreen';
 import { ReportsHubScreen, ReportViewerScreen } from './modules/reports/ReportsHubAndViewer';
 import { CustomReportBuilderScreen, ExportHistoryScreen, FinancialSummaryScreen, ReportComparisonScreen, SavedReportsScreen, ScheduledReportsScreen } from './modules/reports/ReportsAdvancedScreens';
@@ -477,10 +476,21 @@ function AppRoutes({ user }) {
   m = matchPath('/reports/:reportId', path);
   if (m) return <ReportViewerScreen reportId={m.reportId} />;
 
-  // Appointments
-  if (path === '/appointments/calendar') return <AppointmentListScreen isCalendar />;
+  // Appointments (Complete 11-Route Module)
+  if (path === '/appointments/dashboard' || path === '/appointments/overview') return <AppointmentDashboardScreen />;
+  if (path === '/appointments/calendar') return <AppointmentCalendarScreen />;
   if (path === '/appointments') return <AppointmentListScreen />;
-  if (path === '/appointments/new') return <AppointmentFormScreen />;
+  if (path === '/appointments/create' || path === '/appointments/new') return <AppointmentFormScreen />;
+  if (path === '/appointments/customers') return <CustomerAppointmentsMgmtScreen />;
+  m = matchPath('/appointments/customers/:customerId', path);
+  if (m) return <CustomerProfileScreen customerId={m.customerId} initialTab="appointments" />;
+  if (path === '/appointments/staff-availability') return <StaffAvailabilityScreen />;
+  if (path === '/appointments/reminders') return <AppointmentRemindersScreen />;
+  if (path === '/appointments/history') return <AppointmentHistoryScreen />;
+  m = matchPath('/appointments/:id/edit', path);
+  if (m) return <AppointmentFormScreen appointmentId={m.id} />;
+  m = matchPath('/appointments/:id', path);
+  if (m) return <AppointmentDetailScreen appointmentId={m.id} />;
 
   // Settings
   if (path === '/settings') return <SettingsScreen section="company" />;

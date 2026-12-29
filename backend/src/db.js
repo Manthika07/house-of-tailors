@@ -922,6 +922,51 @@ db.exec(`
     PRIMARY KEY (user_key, report_id)
   );
 
+  CREATE TABLE IF NOT EXISTS appointment_types (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    default_duration_mins INTEGER NOT NULL DEFAULT 30,
+    description TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_availability (
+    id TEXT PRIMARY KEY,
+    employee_id TEXT UNIQUE NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    working_days TEXT NOT NULL DEFAULT 'Mon,Tue,Wed,Thu,Fri,Sat',
+    start_time TEXT NOT NULL DEFAULT '09:00',
+    end_time TEXT NOT NULL DEFAULT '18:00',
+    break_start TEXT DEFAULT '13:00',
+    break_end TEXT DEFAULT '14:00',
+    is_accepting_appointments INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS appointment_reminders (
+    id TEXT PRIMARY KEY,
+    appointment_id TEXT NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    method TEXT NOT NULL DEFAULT 'SMS',
+    remind_offset TEXT NOT NULL DEFAULT '24 Hours Before',
+    scheduled_for TEXT,
+    contact TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    provider_note TEXT DEFAULT 'Gateway not configured — stays Pending until delivered',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS appointment_status_history (
+    id TEXT PRIMARY KEY,
+    appointment_id TEXT NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    old_datetime TEXT,
+    new_datetime TEXT,
+    note TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -936,11 +981,11 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS appointments (
     id TEXT PRIMARY KEY,
     customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-    appointment_type TEXT CHECK (appointment_type IN ('Measurement Appointment', 'Design Consultation', 'Customer Fitting', 'Collection Appointment')) NOT NULL,
+    appointment_type TEXT NOT NULL,
     appointment_date TEXT NOT NULL,
     appointment_time TEXT NOT NULL,
     assigned_staff TEXT DEFAULT 'Kamal Perera',
-    status TEXT CHECK (status IN ('Scheduled', 'Completed', 'Rescheduled', 'Cancelled')) NOT NULL DEFAULT 'Scheduled',
+    status TEXT NOT NULL DEFAULT 'Confirmed',
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );

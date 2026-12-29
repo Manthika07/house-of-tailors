@@ -300,10 +300,16 @@ export const MODULE_SCREENS = [
     module: 'Appointments',
     basePath: '/appointments',
     screens: [
+      { title: 'Appointment Dashboard', path: '/appointments/dashboard' },
       { title: 'Appointment Calendar', path: '/appointments/calendar' },
       { title: 'Appointment List', path: '/appointments' },
-      { title: 'Create Appointment', path: '/appointments/new' },
+      { title: 'Create Appointment', path: '/appointments/create' },
       { title: 'Appointment Details', path: '/appointments/:id' },
+      { title: 'Edit / Reschedule Appointment', path: '/appointments/:id/edit' },
+      { title: 'Customer Appointments', path: '/appointments/customers' },
+      { title: 'Staff Availability', path: '/appointments/staff-availability' },
+      { title: 'Appointment Reminders', path: '/appointments/reminders' },
+      { title: 'Appointment History', path: '/appointments/history' },
     ],
   },
   {
