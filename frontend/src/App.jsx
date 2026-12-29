@@ -55,14 +55,27 @@ import {
   DesignHistoryScreen,
   FabricsScreen,
 } from './modules/designs/CatalogueAdminScreens';
+import InventoryDashboardScreen from './modules/materials/InventoryDashboardScreen';
 import {
+  AllMaterialsScreen,
   MaterialCategoriesScreen,
-  MaterialDashboardScreen,
+  MaterialDetailScreen,
   MaterialFormScreen,
-  MaterialListScreen,
+} from './modules/materials/MaterialCatalogScreens';
+import {
+  LowStockScreen,
+  StockAdjustmentScreen,
   StockHistoryScreen,
-  StockMovementScreen,
-} from './modules/MaterialScreens';
+  StockInScreen,
+  StockOutScreen,
+} from './modules/materials/StockOperationsScreens';
+import {
+  ArchivedMaterialsScreen,
+  InventoryReportsScreen,
+  PurchaseOrderFormScreen,
+  PurchaseOrdersScreen,
+  StockLocationsScreen,
+} from './modules/materials/PurchaseLocationScreens';
 import {
   AlterationFormScreen,
   AlterationListScreen,
@@ -202,16 +215,25 @@ function AppRoutes({ user }) {
   m = matchPath('/designs/:id', path);
   if (m) return <DesignDetailScreen designId={m.id} />;
 
-  // Materials & Stock
-  if (path === '/materials/overview') return <MaterialDashboardScreen />;
-  if (path === '/materials') return <MaterialListScreen />;
-  if (path === '/materials/new') return <MaterialFormScreen />;
-  if (path === '/materials/stock-in') return <StockMovementScreen movementType="IN" />;
-  if (path === '/materials/stock-out') return <StockMovementScreen movementType="OUT" />;
-  if (path === '/materials/adjustments') return <StockMovementScreen movementType="ADJUST" />;
-  if (path === '/materials/history') return <StockHistoryScreen />;
-  if (path === '/materials/low-stock') return <MaterialListScreen lowStockOnly />;
+  // Materials & Stock (Complete 17-Screen Inventory Module)
+  if (path === '/materials/dashboard' || path === '/materials/overview') return <InventoryDashboardScreen />;
+  if (path === '/materials') return <AllMaterialsScreen />;
+  if (path === '/materials/new' || path === '/materials/create') return <MaterialFormScreen />;
   if (path === '/materials/categories') return <MaterialCategoriesScreen />;
+  if (path === '/materials/stock-in') return <StockInScreen />;
+  if (path === '/materials/stock-out') return <StockOutScreen />;
+  if (path === '/materials/adjustments') return <StockAdjustmentScreen />;
+  if (path === '/materials/history') return <StockHistoryScreen />;
+  if (path === '/materials/low-stock') return <LowStockScreen />;
+  if (path === '/materials/purchases') return <PurchaseOrdersScreen />;
+  if (path === '/materials/purchases/new') return <PurchaseOrderFormScreen />;
+  if (path === '/materials/locations') return <StockLocationsScreen />;
+  if (path === '/materials/reports') return <InventoryReportsScreen />;
+  if (path === '/materials/archived') return <ArchivedMaterialsScreen />;
+  m = matchPath('/materials/:id/edit', path);
+  if (m) return <MaterialFormScreen materialId={m.id} />;
+  m = matchPath('/materials/:id', path);
+  if (m) return <MaterialDetailScreen materialId={m.id} />;
 
   // Production
   if (path === '/production/overview') return <ProductionDashboardScreen />;

@@ -412,6 +412,35 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS stock_locations (
+    id TEXT PRIMARY KEY,
+    location_code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'Main Store',
+    branch TEXT DEFAULT 'Colombo 07 - Flagship',
+    bins_info TEXT,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS purchase_orders (
+    id TEXT PRIMARY KEY,
+    po_number TEXT UNIQUE NOT NULL,
+    supplier_id TEXT REFERENCES suppliers(id),
+    supplier_name TEXT NOT NULL,
+    order_date TEXT NOT NULL DEFAULT (date('now')),
+    expected_date TEXT,
+    items_json TEXT NOT NULL DEFAULT '[]',
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    total_amount REAL NOT NULL DEFAULT 0,
+    received_amount REAL NOT NULL DEFAULT 0,
+    payment_terms TEXT DEFAULT 'Net 30',
+    status TEXT NOT NULL DEFAULT 'Draft',
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY,
     actor TEXT NOT NULL,
@@ -520,6 +549,26 @@ const safeAlters = [
   "ALTER TABLE designs ADD COLUMN archived_at TEXT",
   "ALTER TABLE designs ADD COLUMN archived_by TEXT",
   "ALTER TABLE designs ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE materials ADD COLUMN subcategory TEXT",
+  "ALTER TABLE materials ADD COLUMN colour TEXT",
+  "ALTER TABLE materials ADD COLUMN specs_json TEXT",
+  "ALTER TABLE materials ADD COLUMN reserved_qty REAL DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN max_level REAL DEFAULT 200",
+  "ALTER TABLE materials ADD COLUMN reorder_qty REAL DEFAULT 30",
+  "ALTER TABLE materials ADD COLUMN bin_ref TEXT",
+  "ALTER TABLE materials ADD COLUMN status TEXT DEFAULT 'Active'",
+  "ALTER TABLE materials ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN archived_at TEXT",
+  "ALTER TABLE materials ADD COLUMN archived_by TEXT",
+  "ALTER TABLE materials ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN reference_no TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN issue_type TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN previous_qty REAL",
+  "ALTER TABLE stock_movements ADD COLUMN new_qty REAL",
+  "ALTER TABLE stock_movements ADD COLUMN order_id TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN tailor_name TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN supplier_name TEXT",
+  "ALTER TABLE stock_movements ADD COLUMN po_number TEXT",
 ];
 for (const sql of safeAlters) {
   try {
