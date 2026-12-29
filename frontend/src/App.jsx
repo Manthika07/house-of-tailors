@@ -129,11 +129,9 @@ import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments
 import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
 import { OutstandingPaymentsScreen, PaymentRefundDetailScreen, PaymentRefundsScreen, SupplierPaymentsScreen } from './modules/payments/OutstandingSupplierRefundScreens';
 import { PaymentMethodsScreen, PaymentReceiptDetailScreen, PaymentReceiptsScreen, PaymentReportsScreen, ReconciliationDetailScreen, ReconciliationScreen } from './modules/payments/ReceiptReconAdminScreens';
-import {
-  ExpenseDashboardScreen,
-  ExpenseFormScreen,
-  ExpenseListScreen,
-} from './modules/DirectoryScreens';
+import ExpenseDashboardScreen from './modules/expenses/ExpenseDashboardScreen';
+import { ArchivedExpensesScreen, ExpenseDetailScreen, ExpenseFormScreen, ExpenseListScreen } from './modules/expenses/ExpenseCoreScreens';
+import { ExpenseApprovalsScreen, ExpenseCategoriesScreen, ExpenseHistoryScreen, ExpensePaymentsScreen, ExpenseReceiptsScreen, ExpenseReportsScreen } from './modules/expenses/ExpenseOpsScreens';
 import EmployeeDashboardScreen from './modules/employees/EmployeeDashboardScreen';
 import { EmployeeFormScreen, EmployeeListScreen, EmployeeProfileScreen } from './modules/employees/EmployeeCoreScreens';
 import { AttendanceScreen, LeaveDetailScreen, LeaveScreen } from './modules/employees/AttendanceLeaveScreens';
@@ -425,10 +423,21 @@ function AppRoutes({ user }) {
   m = matchPath('/employees/:id', path);
   if (m) return <EmployeeProfileScreen employeeId={m.id} />;
 
-  // Expenses
-  if (path === '/expenses/overview') return <ExpenseDashboardScreen />;
-  if (path === '/expenses' || path === '/expenses/categories' || path === '/expenses/reports') return <ExpenseListScreen />;
-  if (path === '/expenses/new') return <ExpenseFormScreen />;
+  // Expenses (Complete 12-Route Module)
+  if (path === '/expenses/dashboard' || path === '/expenses/overview') return <ExpenseDashboardScreen />;
+  if (path === '/expenses') return <ExpenseListScreen />;
+  if (path === '/expenses/create' || path === '/expenses/new') return <ExpenseFormScreen />;
+  if (path === '/expenses/categories') return <ExpenseCategoriesScreen />;
+  if (path === '/expenses/receipts') return <ExpenseReceiptsScreen />;
+  if (path === '/expenses/approvals') return <ExpenseApprovalsScreen />;
+  if (path === '/expenses/payments') return <ExpensePaymentsScreen />;
+  if (path === '/expenses/reports') return <ExpenseReportsScreen />;
+  if (path === '/expenses/history') return <ExpenseHistoryScreen />;
+  if (path === '/expenses/archived') return <ArchivedExpensesScreen />;
+  m = matchPath('/expenses/:id/edit', path);
+  if (m) return <ExpenseFormScreen expenseId={m.id} />;
+  m = matchPath('/expenses/:id', path);
+  if (m) return <ExpenseDetailScreen expenseId={m.id} />;
 
   // Reports
   if (path === '/reports') return <ReportsHubScreen section="hub" />;

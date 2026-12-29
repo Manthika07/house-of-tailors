@@ -815,6 +815,64 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS expense_categories (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    subcategories_json TEXT NOT NULL DEFAULT '[]',
+    monthly_budget REAL NOT NULL DEFAULT 0,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expense_attachments (
+    id TEXT PRIMARY KEY,
+    attachment_no TEXT UNIQUE NOT NULL,
+    expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    doc_type TEXT NOT NULL DEFAULT 'Receipt',
+    file_name TEXT NOT NULL,
+    mime_type TEXT,
+    file_size INTEGER DEFAULT 0,
+    reference_no TEXT,
+    verification_status TEXT NOT NULL DEFAULT 'Pending',
+    verified_by TEXT,
+    uploaded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expense_approvals (
+    id TEXT PRIMARY KEY,
+    expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    decision TEXT NOT NULL,
+    comment TEXT,
+    decided_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expense_payments (
+    id TEXT PRIMARY KEY,
+    expense_id TEXT NOT NULL REFERENCES expenses(id) ON DELETE CASCADE,
+    payment_id TEXT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL,
+    payment_date TEXT NOT NULL DEFAULT (date('now')),
+    notes TEXT,
+    recorded_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS expense_activity_logs (
+    id TEXT PRIMARY KEY,
+    expense_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    reason TEXT,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -1350,6 +1408,33 @@ const safeAlters = [
   "ALTER TABLE employees ADD COLUMN is_archived INTEGER DEFAULT 0",
   "ALTER TABLE employees ADD COLUMN archived_at TEXT",
   "ALTER TABLE employees ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE expenses ADD COLUMN expense_no TEXT",
+  "ALTER TABLE expenses ADD COLUMN title TEXT",
+  "ALTER TABLE expenses ADD COLUMN subcategory TEXT",
+  "ALTER TABLE expenses ADD COLUMN branch TEXT DEFAULT 'Colombo 07 - Flagship'",
+  "ALTER TABLE expenses ADD COLUMN payee_type TEXT DEFAULT 'Service Provider'",
+  "ALTER TABLE expenses ADD COLUMN payee_name TEXT",
+  "ALTER TABLE expenses ADD COLUMN supplier_id TEXT",
+  "ALTER TABLE expenses ADD COLUMN contact_number TEXT",
+  "ALTER TABLE expenses ADD COLUMN invoice_no TEXT",
+  "ALTER TABLE expenses ADD COLUMN discount REAL DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN tax REAL DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN additional_charges REAL DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN total_amount REAL DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN paid_amount REAL DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN approval_status TEXT DEFAULT 'Approved'",
+  "ALTER TABLE expenses ADD COLUMN payment_status TEXT DEFAULT 'Paid'",
+  "ALTER TABLE expenses ADD COLUMN is_recurring INTEGER DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN recurrence_frequency TEXT",
+  "ALTER TABLE expenses ADD COLUMN recorded_by TEXT DEFAULT 'Sinethyaa K.'",
+  "ALTER TABLE expenses ADD COLUMN approved_by TEXT",
+  "ALTER TABLE expenses ADD COLUMN approved_at TEXT",
+  "ALTER TABLE expenses ADD COLUMN approval_notes TEXT",
+  "ALTER TABLE expenses ADD COLUMN is_archived INTEGER DEFAULT 0",
+  "ALTER TABLE expenses ADD COLUMN archived_at TEXT",
+  "ALTER TABLE expenses ADD COLUMN archived_by TEXT",
+  "ALTER TABLE expenses ADD COLUMN archive_reason TEXT",
+  "ALTER TABLE expenses ADD COLUMN updated_at TEXT",
 ];
 for (const sql of safeAlters) {
   try {

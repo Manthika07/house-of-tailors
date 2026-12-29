@@ -15,6 +15,7 @@ import posRoutes from './routes/pos.js';
 import paymentsLedgerRoutes from './routes/payments.js';
 import suppliersMgmtRoutes from './routes/suppliers.js';
 import employeesMgmtRoutes from './routes/employees.js';
+import expensesMgmtRoutes from './routes/expenses.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -47,6 +48,7 @@ app.use('/api/pos', posRoutes);
 app.use('/api/payments-ledger', paymentsLedgerRoutes);
 app.use('/api/suppliers-mgmt', suppliersMgmtRoutes);
 app.use('/api/employees-mgmt', employeesMgmtRoutes);
+app.use('/api/expenses-mgmt', expensesMgmtRoutes);
 app.use('/api', apiRoutes);
 
 app.use((err, _req, res, _next) => {
