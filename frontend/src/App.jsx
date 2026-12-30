@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState } from 'react';
 import { RouterProvider, matchPath, useRouter } from './router';
 import LoginPage from './pages/LoginPage';
 import LayoutShell from './components/LayoutShell';
@@ -303,8 +303,40 @@ import {
   SupportTicketsListScreen,
 } from './modules/growth/SupportScreens';
 
+class ScreenErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
+      this.setState({ error: null });
+    }
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="hot-card" style={{ borderLeft: '4px solid #B42318', maxWidth: 640, margin: '1.5rem auto' }}>
+          <h3 style={{ marginTop: 0, color: '#B42318' }}>Something went wrong loading this screen</h3>
+          <div style={{ fontSize: '0.82rem', color: '#5D5A52', marginBottom: '0.9rem' }}>
+            {String(this.state.error?.message || this.state.error)}
+          </div>
+          <button type="button" className="btn-gold" onClick={() => { this.setState({ error: null }); window.location.href = '/dashboard'; }}>
+            Return to Dashboard
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function AppRoutes({ user }) {
   const { path } = useRouter();
+  let m = null;
 
   // Dashboard & Inventory
   if (path === '/' || path === '/dashboard') return <DashboardOverviewScreen user={user} />;
@@ -355,7 +387,7 @@ function AppRoutes({ user }) {
   if (path === '/orders/delivered') return <AllOrdersScreen initialStatus="Delivered" />;
   if (path === '/orders/completed') return <AllOrdersScreen initialStatus="Completed" />;
   if (path === '/orders/cancelled') return <AllOrdersScreen initialStatus="Cancelled" />;
-  let m = matchPath('/orders/:id/edit', path);
+  m = matchPath('/orders/:id/edit', path);
   if (m) return <OrderFormScreen orderId={m.id} />;
   m = matchPath('/orders/:id/invoice', path);
   if (m) return <OrderPrintScreen orderId={m.id} mode="invoice" />;
@@ -908,7 +940,9 @@ export default function App() {
   return (
     <RouterProvider>
       <LayoutShell user={user} onLogout={handleLogout}>
-        <AppRoutes user={user} />
+        <ScreenErrorBoundary resetKey={typeof window !== 'undefined' ? window.location.pathname : ''}>
+          <AppRoutes user={user} />
+        </ScreenErrorBoundary>
       </LayoutShell>
     </RouterProvider>
   );
