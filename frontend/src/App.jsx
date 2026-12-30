@@ -271,6 +271,14 @@ import {
   CustomerCardsScreen,
 } from './modules/membership/cards/CardsOpsScreens';
 import {
+  MembershipAutomationScreen,
+  MembershipFullProfileScreen,
+  MembershipGroupsScreen,
+  MembershipNotificationsScreen,
+  MembershipReferralsScreen,
+  MembershipSettingsScreen,
+} from './modules/membership/MembershipEnterpriseScreens';
+import {
   SupportCreateTicketScreen,
   SupportDashboardScreen,
   SupportKnowledgeBaseScreen,
@@ -751,7 +759,7 @@ function AppRoutes({ user }) {
   if (path === '/membership/members') return <MembershipMembersScreen />;
   if (path === '/membership/register') return <MembershipRegisterScreen />;
   m = matchPath('/membership/members/:id', path);
-  if (m) return <MembershipMemberProfileScreen memberId={m.id} />;
+  if (m) return <MembershipFullProfileScreen memberId={m.id} />;
   if (path === '/membership/plans') return <MembershipPlansScreen />;
   if (path === '/membership/tiers') return <MembershipTiersScreen />;
   if (path === '/membership/benefits') return <MembershipBenefitsScreen />;
@@ -781,6 +789,14 @@ function AppRoutes({ user }) {
   if (path === '/membership/analytics') return <MembershipAnalyticsScreen />;
   if (path === '/membership/history') return <MembershipHistoryScreen />;
   if (path === '/membership/inactive') return <MembershipMembersScreen statusFilter="inactive" title="Cancelled & Suspended Members" />;
+  if (path === '/membership/suspended') return <MembershipMembersScreen statusFilter="Suspended" title="Suspended Members" />;
+  if (path === '/membership/cancelled') return <MembershipMembersScreen statusFilter="Cancelled" title="Cancelled Members" />;
+  if (path === '/membership/reports') return <MembershipAnalyticsScreen />;
+  if (path === '/membership/notifications') return <MembershipNotificationsScreen />;
+  if (path === '/membership/automation') return <MembershipAutomationScreen />;
+  if (path === '/membership/family-corporate') return <MembershipGroupsScreen />;
+  if (path === '/membership/referrals') return <MembershipReferralsScreen />;
+  if (path === '/membership/settings') return <MembershipSettingsScreen />;
 
   // Customer Support Centre (Advanced POS Add-on)
   if (path === '/support/dashboard') return <SupportDashboardScreen />;

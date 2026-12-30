@@ -1922,6 +1922,44 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== ENTERPRISE MEMBERSHIP ADD-ONS ====================
+  CREATE TABLE IF NOT EXISTS membership_group_accounts (
+    id TEXT PRIMARY KEY,
+    group_code TEXT UNIQUE NOT NULL,
+    group_type TEXT NOT NULL DEFAULT 'Family',
+    group_name TEXT NOT NULL,
+    primary_member_id TEXT REFERENCES membership_accounts(id) ON DELETE SET NULL,
+    max_members INTEGER DEFAULT 5,
+    linked_count INTEGER DEFAULT 1,
+    company_reg_no TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_referrals (
+    id TEXT PRIMARY KEY,
+    ref_code TEXT UNIQUE NOT NULL,
+    referrer_customer_id TEXT REFERENCES customers(id),
+    referrer_name TEXT NOT NULL,
+    referred_name TEXT NOT NULL,
+    referred_phone TEXT,
+    reward_points INTEGER DEFAULT 100,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_settings (
+    id TEXT PRIMARY KEY,
+    grace_period_days INTEGER DEFAULT 14,
+    reminder_days_before INTEGER DEFAULT 30,
+    auto_expire_enabled INTEGER DEFAULT 1,
+    cross_branch_enabled INTEGER DEFAULT 1,
+    allow_family_accounts INTEGER DEFAULT 1,
+    allow_corporate_accounts INTEGER DEFAULT 1,
+    referral_bonus_points INTEGER DEFAULT 100,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),

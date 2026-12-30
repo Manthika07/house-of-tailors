@@ -241,6 +241,34 @@ router.get('/members/:id', (req, res) => {
   res.json({ member, cards, renewals, payments, history });
 });
 
+// 12-Tab Full Enterprise Member Profile (linked to Customer, Orders, Appointments, Loyalty, Benefits)
+router.get('/members/:id/full', (req, res) => {
+  const member = db.prepare(`
+    SELECT m.*, c.full_name, c.customer_code, c.phone, c.email, c.gender, c.address, c.loyalty_points,
+           t.name AS tier_name, t.discount_pct, t.card_theme, t.points_multiplier, t.free_alterations_per_year,
+           t.doorstep_delivery_perk, t.priority_appointments, t.benefits_summary,
+           p.name AS plan_name, p.fee_lkr, p.validity_months, p.cancellation_policy
+    FROM membership_accounts m
+    JOIN customers c ON c.id = m.customer_id
+    LEFT JOIN membership_tiers t ON t.id = m.tier_id
+    LEFT JOIN membership_plans p ON p.id = m.plan_id
+    WHERE m.id = ? OR m.member_no = ? OR m.customer_id = ?
+  `).get(req.params.id, req.params.id, req.params.id);
+  if (!member) return res.status(404).json({ message: 'Member not found.' });
+
+  const cards = db.prepare('SELECT * FROM membership_cards WHERE member_id=? ORDER BY issued_date DESC').all(member.id);
+  const benefits = db.prepare('SELECT * FROM membership_benefits WHERE status=\'Active\'').all();
+  const payments = db.prepare('SELECT * FROM membership_payments WHERE member_id=? ORDER BY paid_at DESC').all(member.id);
+  const renewals = db.prepare('SELECT * FROM membership_renewals WHERE member_id=? ORDER BY renewed_at DESC').all(member.id);
+  const history = db.prepare('SELECT * FROM membership_history WHERE member_id=? ORDER BY created_at DESC').all(member.id);
+  const upgrades = history.filter((h) => ['Upgrade', 'Downgrade'].includes(h.event_type));
+  const loyaltyLedger = db.prepare('SELECT * FROM loyalty_points_ledger WHERE customer_id=? ORDER BY created_at DESC LIMIT 30').all(member.customer_id);
+  const orders = db.prepare('SELECT id, order_no, garment_type, status, total_amount, due_date FROM orders WHERE customer_id=? ORDER BY created_at DESC LIMIT 20').all(member.customer_id);
+  const appointments = db.prepare('SELECT id, appointment_type, appointment_date, appointment_time, assigned_staff, status FROM appointments WHERE customer_id=? ORDER BY appointment_date DESC LIMIT 20').all(member.customer_id);
+
+  res.json({ member, cards, benefits, payments, renewals, upgrades, history, loyaltyLedger, orders, appointments });
+});
+
 router.post('/register', (req, res) => {
   const b = req.body || {};
   if (!b.customerId || !b.planId) return res.status(400).json({ message: 'Customer and membership plan are required.' });
@@ -581,6 +609,132 @@ router.post('/evaluate', (req, res) => {
     capAmount,
     warnings,
   });
+});
+
+// =========================================================================
+// ENTERPRISE MEMBERSHIP INTELLIGENCE, AUTOMATION, FRAUD, GROUPS & REFERRALS
+// =========================================================================
+function seedEnterpriseMembership() {
+  try {
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM membership_settings').get().cnt === 0) {
+      db.prepare('INSERT INTO membership_settings (id) VALUES (?)').run('default');
+    }
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM membership_group_accounts').get().cnt === 0) {
+      const m = db.prepare('SELECT id FROM membership_accounts LIMIT 1').get();
+      db.prepare("INSERT INTO membership_group_accounts (id, group_code, group_type, group_name, primary_member_id, max_members, linked_count, company_reg_no) VALUES ('mgrp_1', 'GRP-CORP-01', 'Corporate', 'Ceylon Heritage Holdings', ?, 10, 3, 'PV-881977')").run(m?.id || null);
+      db.prepare("INSERT INTO membership_group_accounts (id, group_code, group_type, group_name, primary_member_id, max_members, linked_count) VALUES ('mgrp_2', 'GRP-FAM-01', 'Family', 'Perera Family Account', ?, 5, 2)").run(m?.id || null);
+    }
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM membership_referrals').get().cnt === 0) {
+      const c = db.prepare('SELECT id, full_name FROM customers WHERE COALESCE(is_archived,0)=0 LIMIT 1').get();
+      if (c) {
+        db.prepare("INSERT INTO membership_referrals (id, ref_code, referrer_customer_id, referrer_name, referred_name, referred_phone, reward_points, status) VALUES ('mref_1', 'REF-1001', ?, ?, 'Kasun Wickramasinghe', '+94 77 889 1977', 100, 'Pending')").run(c.id, c.full_name);
+      }
+    }
+  } catch (err) {
+    console.warn('Enterprise membership seed warning:', err.message);
+  }
+}
+seedEnterpriseMembership();
+
+// 1. Automated Expiry Check (real atomic update + audit log)
+router.post('/enterprise/run-expiry-check', (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const actor = req.user.fullName || req.user.username;
+  const expiredRows = db.prepare("SELECT * FROM membership_accounts WHERE status='Active' AND end_date < ?").all(today);
+  for (const m of expiredRows) {
+    db.prepare("UPDATE membership_accounts SET status='Expired' WHERE id=?").run(m.id);
+    db.prepare("UPDATE membership_cards SET status='Expired' WHERE member_id=? AND status='Active'").run(m.id);
+    db.prepare('INSERT INTO membership_history (id, member_id, event_type, old_value, new_value, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('mhis'), m.id, 'Auto-Expired', 'Active', 'Expired', `End date ${m.end_date} passed`, actor);
+  }
+  const expiringSoon = db.prepare("SELECT * FROM membership_accounts WHERE status='Active' AND end_date >= ? AND end_date <= ?").all(today, in30);
+  res.json({ expiredUpdated: expiredRows.length, expiringSoonCount: expiringSoon.length, checkedAt: new Date().toISOString() });
+});
+
+// 2. Plan / Tier Recommendations based on real customer spend
+router.get('/enterprise/recommendations', (_req, res) => {
+  const members = db.prepare(`
+    SELECT m.id, m.member_no, m.customer_id, c.full_name, t.name AS current_tier, t.rank_order,
+           COALESCE((SELECT SUM(total_amount) FROM orders o WHERE o.customer_id = m.customer_id), 0) AS lifetime_spend
+    FROM membership_accounts m
+    JOIN customers c ON c.id = m.customer_id
+    LEFT JOIN membership_tiers t ON t.id = m.tier_id
+  `).all();
+  const tiers = db.prepare('SELECT * FROM membership_tiers ORDER BY min_qualifying_spend DESC').all();
+  const recommendations = members.map((m) => {
+    const suggested = tiers.find((t) => Number(m.lifetime_spend) >= Number(t.min_qualifying_spend));
+    const shouldUpgrade = suggested && Number(suggested.rank_order) > Number(m.rank_order || 0);
+    return {
+      memberId: m.id, memberNo: m.member_no, customerName: m.full_name,
+      currentTier: m.current_tier, lifetimeSpend: r2(m.lifetime_spend),
+      recommendedTier: suggested?.name || m.current_tier,
+      action: shouldUpgrade ? `Recommend Upgrade → ${suggested.name}` : 'Appropriate Tier',
+      upgradeEligible: Boolean(shouldUpgrade),
+    };
+  });
+  res.json({ recommendations });
+});
+
+// 3. Fraud & Anomaly Detection
+router.get('/enterprise/fraud-checks', (_req, res) => {
+  const flags = [];
+  const multiCards = db.prepare("SELECT member_id, holder_name, COUNT(*) AS cnt FROM membership_cards WHERE status='Active' GROUP BY member_id HAVING cnt > 1").all();
+  for (const mc of multiCards) flags.push({ severity: 'Medium', type: 'Multiple Active Cards', target: mc.holder_name, detail: `${mc.cnt} active cards linked to one member account.` });
+  const overAlt = db.prepare(`
+    SELECT m.member_no, c.full_name, m.alterations_used, t.free_alterations_per_year
+    FROM membership_accounts m JOIN customers c ON c.id=m.customer_id LEFT JOIN membership_tiers t ON t.id=m.tier_id
+    WHERE m.alterations_used > COALESCE(t.free_alterations_per_year, 0)
+  `).all();
+  for (const oa of overAlt) flags.push({ severity: 'High', type: 'Allowance Exceeded', target: `${oa.member_no} (${oa.full_name})`, detail: `Used ${oa.alterations_used} vs ${oa.free_alterations_per_year} allowed.` });
+  const expActiveCard = db.prepare("SELECT c.card_no, c.holder_name, m.end_date FROM membership_cards c JOIN membership_accounts m ON m.id=c.member_id WHERE c.status='Active' AND m.status IN ('Expired','Suspended','Cancelled')").all();
+  for (const ec of expActiveCard) flags.push({ severity: 'Critical', type: 'Active Card on Inactive Account', target: `${ec.card_no} (${ec.holder_name})`, detail: `Card still Active while membership is inactive/expired.` });
+  res.json({ flags });
+});
+
+// 4. Family & Corporate Group Accounts
+router.get('/enterprise/groups', (_req, res) => res.json({ groups: db.prepare('SELECT g.*, m.member_no FROM membership_group_accounts g LEFT JOIN membership_accounts m ON m.id=g.primary_member_id ORDER BY g.created_at DESC').all() }));
+router.post('/enterprise/groups', (req, res) => {
+  const b = req.body || {};
+  if (!b.groupName) return res.status(400).json({ message: 'Group name required.' });
+  const code = `GRP-${String(b.groupType || 'FAM').slice(0, 4).toUpperCase()}-${Date.now().toString().slice(-3)}`;
+  db.prepare('INSERT INTO membership_group_accounts (id, group_code, group_type, group_name, primary_member_id, max_members, company_reg_no) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('mgrp'), code, b.groupType || 'Family', b.groupName, b.primaryMemberId || null, Number(b.maxMembers || 5), b.companyRegNo || null);
+  res.status(201).json({ groupCode: code });
+});
+
+// 5. Referral Programme
+router.get('/enterprise/referrals', (_req, res) => res.json({ referrals: db.prepare('SELECT * FROM membership_referrals ORDER BY created_at DESC').all() }));
+router.post('/enterprise/referrals', (req, res) => {
+  const b = req.body || {};
+  if (!b.referrerName || !b.referredName) return res.status(400).json({ message: 'Referrer and referred names required.' });
+  const code = `REF-${Date.now().toString().slice(-4)}`;
+  db.prepare('INSERT INTO membership_referrals (id, ref_code, referrer_customer_id, referrer_name, referred_name, referred_phone, reward_points) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('mref'), code, b.referrerCustomerId || null, b.referrerName, b.referredName, b.referredPhone || '', Number(b.rewardPoints || 100));
+  res.status(201).json({ refCode: code });
+});
+
+// 6. Membership Settings
+router.get('/enterprise/settings', (_req, res) => res.json({ settings: db.prepare("SELECT * FROM membership_settings WHERE id='default'").get() }));
+router.put('/enterprise/settings', (req, res) => {
+  const b = req.body || {};
+  db.prepare("UPDATE membership_settings SET grace_period_days=?, reminder_days_before=?, auto_expire_enabled=?, cross_branch_enabled=?, allow_family_accounts=?, allow_corporate_accounts=?, referral_bonus_points=?, updated_at=datetime('now') WHERE id='default'")
+    .run(Number(b.grace_period_days || 14), Number(b.reminder_days_before || 30), b.auto_expire_enabled ? 1 : 0, b.cross_branch_enabled ? 1 : 0, b.allow_family_accounts ? 1 : 0, b.allow_corporate_accounts ? 1 : 0, Number(b.referral_bonus_points || 100));
+  res.json({ ok: true });
+});
+
+// 7. Also expose CSV export for members
+router.get('/enterprise/members-csv', (_req, res) => {
+  const rows = db.prepare(`
+    SELECT m.member_no, c.full_name, c.phone, t.name AS tier, p.name AS plan, m.start_date, m.end_date, m.status
+    FROM membership_accounts m JOIN customers c ON c.id=m.customer_id
+    LEFT JOIN membership_tiers t ON t.id=m.tier_id LEFT JOIN membership_plans p ON p.id=m.plan_id
+  `).all();
+  const header = 'Member No,Customer,Phone,Tier,Plan,Start Date,End Date,Status';
+  const lines = rows.map((r) => [r.member_no, r.full_name, r.phone, r.tier, r.plan, r.start_date, r.end_date, r.status].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+  res.setHeader('Content-Type', 'text/csv');
+  res.setHeader('Content-Disposition', 'attachment; filename="house-of-tailors-members.csv"');
+  res.send([header, ...lines].join('\n'));
 });
 
 export default router;

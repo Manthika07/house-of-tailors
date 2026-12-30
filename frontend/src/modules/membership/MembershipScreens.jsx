@@ -53,7 +53,10 @@ const MEMBER_TABS = [
   { label: 'Downgrades', path: '/membership/downgrades', icon: ArrowDownRight },
   { label: 'Payments', path: '/membership/payments', icon: CreditCard },
   { label: 'Reports', path: '/membership/analytics', icon: BarChart3 },
-  { label: 'Settings', path: '/membership/history', icon: Settings },
+  { label: 'Automation', path: '/membership/automation', icon: TrendingUp },
+  { label: 'Groups', path: '/membership/family-corporate', icon: Users },
+  { label: 'Referrals', path: '/membership/referrals', icon: Award },
+  { label: 'Settings', path: '/membership/settings', icon: Settings },
 ];
 
 export function MembershipNav() {

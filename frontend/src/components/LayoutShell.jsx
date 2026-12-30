@@ -149,6 +149,10 @@ export default function LayoutShell({ user, onLogout, children }) {
                       ['Membership Cards', '/membership/cards'],
                       ['Renewals', '/membership/renewals'],
                       ['Approvals', '/membership/approvals'],
+                      ['Automation & Fraud', '/membership/automation'],
+                      ['Family & Corporate', '/membership/family-corporate'],
+                      ['Referrals', '/membership/referrals'],
+                      ['Settings', '/membership/settings'],
                     ].map(([lbl, subPath]) => {
                       const subActive = subPath === '/membership/cards' ? path.startsWith('/membership/cards') : path === subPath;
                       return (

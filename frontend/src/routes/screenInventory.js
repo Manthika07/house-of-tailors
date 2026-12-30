@@ -455,6 +455,13 @@ export const MODULE_SCREENS = [
       { title: 'Membership Analytics', path: '/membership/analytics' },
       { title: 'Membership History', path: '/membership/history' },
       { title: 'Cancelled & Suspended Members', path: '/membership/inactive' },
+      { title: 'Suspended Members', path: '/membership/suspended' },
+      { title: 'Cancelled Members', path: '/membership/cancelled' },
+      { title: 'Membership Automation & Fraud', path: '/membership/automation' },
+      { title: 'Family & Corporate Accounts', path: '/membership/family-corporate' },
+      { title: 'Member Referral Programme', path: '/membership/referrals' },
+      { title: 'Membership Notifications', path: '/membership/notifications' },
+      { title: 'Membership Settings', path: '/membership/settings' },
     ],
   },
   {
