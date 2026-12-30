@@ -205,6 +205,21 @@ function OrdersTrendChart({ orders = [] }) {
   );
 }
 
+function MiniOrderSpark({ stroke = '#C49A3A', gradId = 'osp1' }) {
+  return (
+    <svg width="62" height="28" viewBox="0 0 62 28" style={{ flexShrink: 0, opacity: 0.92 }}>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d="M2 24 L14 19 L24 21 L36 13 L48 15 L60 5 L60 26 L2 26 Z" fill={`url(#${gradId})`} />
+      <path d="M2 24 L14 19 L24 21 L36 13 L48 15 L60 5" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function AllOrdersScreen({ initialStatus = '' }) {
   const { navigate } = useRouter();
   const [orders, setOrders] = useState([]);
@@ -332,14 +347,12 @@ export default function AllOrdersScreen({ initialStatus = '' }) {
   }
 
   const kpiCards = [
-    { label: 'Total Orders', value: summary.total, sub: 'All active', icon: ShoppingBag, cls: 'gold', tint: 'tint-cream' },
-    { label: 'Pending', value: summary.pending, sub: `(${pct(summary.pending)})`, icon: Clock, cls: 'amber', tint: 'tint-warm' },
-    { label: 'In Production', value: summary.inProduction, sub: `(${pct(summary.inProduction)})`, icon: Settings, cls: 'gold', tint: 'tint-yellow' },
-    { label: 'Quality Checking', value: summary.qc, sub: `(${pct(summary.qc)})`, icon: Search, cls: 'purple', tint: 'tint-cream' },
-    { label: 'Ready for Delivery', value: summary.ready, sub: `(${pct(summary.ready)})`, icon: Truck, cls: 'bronze', tint: 'tint-warm' },
-    { label: 'Delivered', value: summary.delivered, sub: `(${pct(summary.delivered)})`, icon: CheckCircle2, cls: 'green', tint: 'tint-green' },
-    { label: 'Completed', value: summary.completed, sub: `(${pct(summary.completed)})`, icon: Trophy, cls: 'gold', tint: 'tint-sand' },
-    { label: 'Overdue', value: summary.overdue, sub: 'Past due date', icon: AlertTriangle, cls: 'red', tint: 'tint-red', valColor: summary.overdue > 0 ? '#B42318' : '#171717' },
+    { label: 'Total Orders', value: summary.total, sub: 'All active', icon: ShoppingBag, cls: 'gold', tint: 'tint-cream', spark: '#C49A3A', sid: 'os-tot' },
+    { label: 'Pending', value: summary.pending, sub: `(${pct(summary.pending)})`, icon: Clock, cls: 'amber', tint: 'tint-warm', spark: '#1D4ED8', sid: 'os-pnd' },
+    { label: 'In Production', value: summary.inProduction, sub: `(${pct(summary.inProduction)})`, icon: Settings, cls: 'gold', tint: 'tint-yellow', spark: '#6D28D9', sid: 'os-prd' },
+    { label: 'Ready for Delivery', value: summary.ready, sub: `(${pct(summary.ready)})`, icon: Truck, cls: 'bronze', tint: 'tint-warm', spark: '#1F7A2B', sid: 'os-rdy' },
+    { label: 'Completed', value: summary.delivered + summary.completed, sub: `(${pct(summary.delivered + summary.completed)})`, icon: CheckCircle2, cls: 'green', tint: 'tint-green', spark: '#15803D', sid: 'os-cmp' },
+    { label: 'Overdue', value: summary.overdue, sub: `(${pct(summary.overdue)})`, icon: AlertTriangle, cls: 'red', tint: 'tint-red', spark: '#B42318', sid: 'os-ovd', valColor: summary.overdue > 0 ? '#B42318' : '#171717' },
   ];
 
   return (
@@ -353,8 +366,8 @@ export default function AllOrdersScreen({ initialStatus = '' }) {
         <strong>All Orders</strong>
       </div>
 
-      {/* Horizontal Nav */}
-      <OrderNav activeStatus={applied.status} onSelectStatus={selectStatusPill} />
+      {/* Horizontal Nav (top tabs only — status pills sit cleanly under KPIs!) */}
+      <OrderNav />
 
       {/* Header */}
       <div className="mbd-header">
@@ -371,67 +384,47 @@ export default function AllOrdersScreen({ initialStatus = '' }) {
 
       {feedback && <div className="hot-alert-success" style={{ marginBottom: '0.8rem' }}>{feedback}</div>}
 
-      {/* 8 Full-Width Tinted KPI Cards */}
-      <div className="mbm-kpi-row">
+      {/* 6 Full-Width Tinted KPI Cards with Sparklines */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.7rem', marginBottom: '0.75rem' }}>
         {kpiCards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className={`mbm-kpi ${c.tint}`} style={{ cursor: 'default' }}>
-              <div className={`mbm-kpi-icon ${c.cls}`}><Icon size={17} /></div>
-              <div style={{ minWidth: 0 }}>
-                <div className="mbm-kpi-label">{c.label}</div>
-                <div className="mbm-kpi-value" style={{ color: c.valColor || '#171717' }}>{c.value}</div>
-                <div className="mbm-kpi-sub">{c.sub}</div>
+            <div key={c.label} className={`mbm-kpi ${c.tint}`} style={{ cursor: 'default', justifyContent: 'space-between', alignItems: 'center', padding: '0.78rem 0.9rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.62rem', minWidth: 0 }}>
+                <div className={`mbm-kpi-icon ${c.cls}`} style={{ width: 38, height: 38, borderRadius: 10 }}><Icon size={18} /></div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="mbm-kpi-label">{c.label}</div>
+                  <div className="mbm-kpi-value" style={{ color: c.valColor || '#171717', fontSize: '1.35rem' }}>{c.value}</div>
+                  <div className="mbm-kpi-sub">{c.sub}</div>
+                </div>
               </div>
+              <MiniOrderSpark stroke={c.spark} gradId={c.sid} />
             </div>
           );
         })}
       </div>
 
-      {/* Middle 3-Column Analytics Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 0.95fr) minmax(0, 1.35fr) minmax(240px, 0.9fr)', gap: '0.82rem', marginBottom: '0.92rem' }}>
-        <div className="mbd-panel">
-          <div className="mbd-panel-head"><h3>Orders by Status</h3></div>
-          <OrdersStatusDonut orders={orders} />
-        </div>
-
-        <div className="mbd-panel">
-          <div className="mbd-panel-head">
-            <h3>Production Workflow (Order Count)</h3>
-            <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.73rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/production/tracking')}>Tracking →</button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.28rem', overflowX: 'auto', flex: 1, padding: '0.35rem 0' }}>
-            {workflowCounts.map((st, idx) => {
-              const Icon = st.icon;
-              return (
-                <div key={st.key} style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flex: 1, minWidth: 66 }}>
-                  <div
-                    onClick={() => navigate('/production/orders')}
-                    style={{
-                      flex: 1,
-                      borderRadius: 11,
-                      border: st.count > 0 ? '1.5px solid #DFC47B' : '1px solid #EAE5DA',
-                      background: st.count > 0 ? '#FDF7E7' : '#FAF9F5',
-                      padding: '0.62rem 0.35rem',
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Icon size={18} color="#9B7520" style={{ marginBottom: 4 }} />
-                    <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#4E4A42' }}>{st.label}</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#171717', marginTop: 2 }}>{st.count}</div>
-                  </div>
-                  {idx < workflowCounts.length - 1 && <ArrowRight size={12} color="#C49A3A" style={{ flexShrink: 0 }} />}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mbd-panel">
-          <div className="mbd-panel-head"><h3>Orders Trend</h3></div>
-          <OrdersTrendChart orders={orders} />
-        </div>
+      {/* Status Filter Pills Row (gold active pill matching mockup!) */}
+      <div className="om-status-pills no-print" style={{ marginBottom: '0.72rem' }}>
+        <button
+          type="button"
+          className={`om-pill ${applied.status === '' ? 'active' : ''}`}
+          style={applied.status === '' ? { background: 'linear-gradient(135deg, #D9AC3E, #B5841D)', color: '#FFFFFF', borderColor: '#B5841D' } : undefined}
+          onClick={() => selectStatusPill('')}
+        >
+          All Statuses
+        </button>
+        {ORDER_STATUS_FILTERS.map((st) => (
+          <button
+            key={st}
+            type="button"
+            className={`om-pill ${applied.status === st ? 'active' : ''}`}
+            style={applied.status === st ? { background: 'linear-gradient(135deg, #D9AC3E, #B5841D)', color: '#FFFFFF', borderColor: '#B5841D' } : undefined}
+            onClick={() => selectStatusPill(st)}
+          >
+            {st}
+          </button>
+        ))}
       </div>
 
       {/* Filter Toolbar */}
