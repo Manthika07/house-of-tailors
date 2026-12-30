@@ -205,6 +205,23 @@ import {
   MembershipTiersScreen,
 } from './modules/membership/MembershipOpsScreens';
 import {
+  AllCardsScreen,
+  CardDashboardScreen,
+  CardDesignStudioScreen,
+  CardTypesScreen,
+} from './modules/membership/cards/CardsCoreScreens';
+import {
+  CardDetailScreen,
+  CardHistoryScreen,
+  CardIdentifiersScreen,
+  CardManagementScreen,
+  CardPreviewScreen,
+  CardPrintingScreen,
+  CardSettingsScreen,
+  CardVerifyScreen,
+  CustomerCardsScreen,
+} from './modules/membership/cards/CardsOpsScreens';
+import {
   SupportCreateTicketScreen,
   SupportDashboardScreen,
   SupportKnowledgeBaseScreen,
@@ -624,7 +641,22 @@ function AppRoutes({ user }) {
   if (path === '/membership/plans') return <MembershipPlansScreen />;
   if (path === '/membership/tiers') return <MembershipTiersScreen />;
   if (path === '/membership/benefits') return <MembershipBenefitsScreen />;
-  if (path === '/membership/cards') return <MembershipCardsScreen />;
+  // Membership Cards Suite (13 Routes)
+  if (path === '/membership/cards/dashboard') return <CardDashboardScreen />;
+  if (path === '/membership/cards') return <AllCardsScreen />;
+  if (path === '/membership/cards/types') return <CardTypesScreen />;
+  if (path === '/membership/cards/design-studio') return <CardDesignStudioScreen />;
+  if (path === '/membership/cards/customers') return <CustomerCardsScreen />;
+  if (path === '/membership/cards/identifiers') return <CardIdentifiersScreen />;
+  if (path === '/membership/cards/printing') return <CardPrintingScreen />;
+  if (path === '/membership/cards/management') return <CardManagementScreen />;
+  if (path === '/membership/cards/verify') return <CardVerifyScreen />;
+  if (path === '/membership/cards/history') return <CardHistoryScreen />;
+  if (path === '/membership/cards/settings') return <CardSettingsScreen />;
+  m = matchPath('/membership/cards/preview/:id', path);
+  if (m) return <CardPreviewScreen cardId={m.id} />;
+  m = matchPath('/membership/cards/:cardId', path);
+  if (m) return <CardDetailScreen cardId={m.cardId} />;
   if (path === '/membership/applications') return <MembershipApplicationsScreen />;
   if (path === '/membership/renewals') return <MembershipRenewalsScreen />;
   if (path === '/membership/upgrades') return <MembershipPlanChangeScreen mode="upgrade" />;

@@ -1409,6 +1409,79 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== MEMBERSHIP CARDS SUITE TABLES ====================
+  CREATE TABLE IF NOT EXISTS membership_card_types (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    format TEXT NOT NULL DEFAULT 'Physical',
+    material TEXT DEFAULT 'PVC Matte',
+    replacement_fee_lkr REAL NOT NULL DEFAULT 1000,
+    default_theme TEXT DEFAULT 'gold',
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_card_templates (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    card_type_id TEXT REFERENCES membership_card_types(id) ON DELETE SET NULL,
+    tier_id TEXT REFERENCES membership_tiers(id) ON DELETE SET NULL,
+    theme TEXT DEFAULT 'gold',
+    bg_primary TEXT DEFAULT '#171717',
+    bg_secondary TEXT DEFAULT '#3A2E17',
+    accent_color TEXT DEFAULT '#C49A3A',
+    text_color TEXT DEFAULT '#FFFFFF',
+    font_family TEXT DEFAULT 'Montserrat, sans-serif',
+    font_size_scale REAL DEFAULT 1.0,
+    orientation TEXT DEFAULT 'landscape',
+    width_mm REAL DEFAULT 85.6,
+    height_mm REAL DEFAULT 53.98,
+    show_photo INTEGER NOT NULL DEFAULT 0,
+    show_qr INTEGER NOT NULL DEFAULT 1,
+    show_barcode INTEGER NOT NULL DEFAULT 1,
+    show_expiry INTEGER NOT NULL DEFAULT 1,
+    show_benefits INTEGER NOT NULL DEFAULT 1,
+    logo_data_url TEXT,
+    bg_image_url TEXT,
+    front_tagline TEXT DEFAULT 'ESTABLISHED SINCE 1977',
+    back_terms TEXT DEFAULT 'This card remains the property of House of Tailors (Pvt) Ltd, Sri Lanka. Non-transferable. Present at showroom or verify online via secure token.',
+    number_format TEXT DEFAULT 'HOT-MB-XXXXXX',
+    status TEXT NOT NULL DEFAULT 'Published',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_card_versions (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES membership_cards(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    old_status TEXT,
+    new_status TEXT,
+    old_token_prefix TEXT,
+    new_token_prefix TEXT,
+    reason TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_card_settings (
+    id TEXT PRIMARY KEY,
+    number_prefix TEXT DEFAULT 'CRD-',
+    member_format TEXT DEFAULT 'HOT-MB-XXXXXX',
+    qr_expiry_days INTEGER DEFAULT 365,
+    barcode_format TEXT DEFAULT 'CODE128',
+    default_width_mm REAL DEFAULT 85.6,
+    default_height_mm REAL DEFAULT 53.98,
+    default_orientation TEXT DEFAULT 'landscape',
+    default_terms TEXT DEFAULT 'Valid at all House of Tailors Sri Lanka showrooms. Non-transferable. Report lost or stolen cards immediately.',
+    allow_photo INTEGER DEFAULT 1,
+    require_approval_for_issue INTEGER DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -1994,6 +2067,15 @@ const safeAlters = [
   "ALTER TABLE promotion_campaigns ADD COLUMN bundle_items TEXT",
   "ALTER TABLE promotion_campaigns ADD COLUMN payment_methods TEXT DEFAULT 'All Methods'",
   "ALTER TABLE promotion_campaigns ADD COLUMN auto_activate INTEGER DEFAULT 1",
+  "ALTER TABLE membership_cards ADD COLUMN card_type_id TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN template_id TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN verification_token TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN barcode_value TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN version_no INTEGER DEFAULT 1",
+  "ALTER TABLE membership_cards ADD COLUMN replaced_by_card_id TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN printed_count INTEGER DEFAULT 0",
+  "ALTER TABLE membership_cards ADD COLUMN last_printed_at TEXT",
+  "ALTER TABLE membership_cards ADD COLUMN notes TEXT",
 ];
 for (const sql of safeAlters) {
   try {

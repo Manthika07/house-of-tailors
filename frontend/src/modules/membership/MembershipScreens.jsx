@@ -32,11 +32,14 @@ export function MembershipNav() {
   return (
     <div className="om-nav-wrap no-print">
       <div className="om-nav-primary">
-        {MEMBER_TABS.map((t) => (
-          <button key={t.path} type="button" className={`om-nav-tab ${path === t.path ? 'active' : ''}`} onClick={() => navigate(t.path)}>
-            {t.label}
-          </button>
-        ))}
+        {MEMBER_TABS.map((t) => {
+          const isActive = t.path === '/membership/cards' ? path.startsWith('/membership/cards') : path === t.path;
+          return (
+            <button key={t.path} type="button" className={`om-nav-tab ${isActive ? 'active' : ''}`} onClick={() => navigate(t.path)}>
+              {t.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
