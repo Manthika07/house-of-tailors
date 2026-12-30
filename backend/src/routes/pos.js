@@ -683,11 +683,13 @@ router.post('/invoices', (req, res) => {
   );
 
   // Register receipt record for issued invoice
+  let stockDeductions = [];
   if (invStatus === 'Issued') {
     db.prepare(`
       INSERT OR IGNORE INTO pos_receipts (id, receipt_no, invoice_id, customer_id, receipt_type, amount, format)
       VALUES (?, ?, ?, ?, 'Invoice', ?, 'A4')
     `).run(uid('rcp'), `DOC-${invNo}`, id, b.customerId, calc.grandTotal);
+    stockDeductions = deductStockForInvoiceItems(calc.items, invNo, actor);
   }
 
   logPosActivity(id, 'Invoice', id, invStatus === 'Draft' ? 'Draft Saved' : 'Invoice Issued', `${invNo} — LKR ${calc.grandTotal.toLocaleString()}`, actor);
@@ -695,6 +697,7 @@ router.post('/invoices', (req, res) => {
 
   // Note: If an explicit initialPayment object is sent (from Proceed to Payment), record it via the central payment flow
   let recordedPayment = null;
+  let loyaltyAwarded = null;
   if (!b.saveAsDraft && b.initialPayment && Number(b.initialPayment.amount) > 0) {
     const p = b.initialPayment;
     const pAmt = r2(p.amount);
@@ -726,11 +729,12 @@ router.post('/invoices', (req, res) => {
     }
     refreshInvoiceFinancials(id);
     recordedPayment = db.prepare('SELECT * FROM payments WHERE id = ?').get(payId);
+    loyaltyAwarded = awardLoyaltyPointsForPayment(b.customerId, pAmt, `${invNo} / ${rcpNo}`, actor);
     logPosActivity(id, 'Payment', payId, 'Payment Recorded', `${rcpNo} — ${p.method || 'Cash'} LKR ${pAmt.toLocaleString()}`, actor);
   }
 
   const created = db.prepare('SELECT * FROM invoices WHERE id = ?').get(id);
-  res.status(201).json({ invoice: created, payment: recordedPayment });
+  res.status(201).json({ invoice: created, payment: recordedPayment, stockDeductions, loyaltyAwarded });
 });
 
 // Edit Draft invoice ONLY — issued invoices CANNOT be silently edited!
@@ -1560,9 +1564,110 @@ router.post('/invoices/:id/checkout-split', (req, res) => {
   const payStatus = netPaid > netDue && netDue > 0 ? 'Overpaid' : netPaid >= netDue && netDue > 0 ? 'Paid' : netPaid > 0 ? 'Partial' : 'Unpaid';
   db.prepare("UPDATE invoices SET paid_amount=?, payment_status=?, status=? WHERE id=?").run(netPaid, payStatus, payStatus === 'Overpaid' ? 'Paid' : payStatus, inv.id);
 
+  const totalLegAmt = r2(recorded.reduce((s, p) => s + Number(p.amount || 0), 0));
+  const loyaltyAwarded = totalLegAmt > 0
+    ? awardLoyaltyPointsForPayment(inv.customer_id, totalLegAmt, `${inv.invoice_no} (Split Checkout)`, actor)
+    : null;
+
   res.status(201).json({
     invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id),
     payments: recorded,
+    loyaltyAwarded,
+  });
+});
+
+// =========================================================================
+// 3-LAYER INTEGRATION HELPERS: INVENTORY DEDUCTION, LOYALTY & HEALTH
+// =========================================================================
+function deductStockForInvoiceItems(items = [], invNo, actor) {
+  const deductions = [];
+  for (const item of items) {
+    if (item.isCustom || item.orderId) continue; // bespoke garments use production BOM, not ready-made SKU deduction
+    const qty = Math.max(0, Number(item.qty || item.quantity || 0));
+    if (qty <= 0) continue;
+    let mat = null;
+    if (item.materialId) {
+      mat = db.prepare('SELECT * FROM materials WHERE id = ?').get(item.materialId);
+    } else if (item.code) {
+      mat = db.prepare('SELECT * FROM materials WHERE UPPER(material_code) = UPPER(?)').get(String(item.code).trim());
+    }
+    if (!mat) continue;
+    const avail = Math.max(0, Number(mat.quantity || 0));
+    const deductQty = Math.min(avail, qty);
+    if (deductQty <= 0) continue;
+    const nextQty = r2(avail - deductQty);
+    db.prepare('UPDATE materials SET quantity = ? WHERE id = ?').run(nextQty, mat.id);
+    db.prepare(`
+      INSERT INTO stock_movements (id, material_id, movement_type, qty, reference, notes, performed_by)
+      VALUES (?, ?, 'OUT', ?, ?, ?, ?)
+    `).run(uid('smv'), mat.id, deductQty, invNo, `POS sale deduction (${item.name || mat.name})`, actor);
+    deductions.push({ materialId: mat.id, materialCode: mat.material_code, name: mat.name, deductedQty: deductQty, remainingQty: nextQty });
+  }
+  return deductions;
+}
+
+function awardLoyaltyPointsForPayment(customerId, amountPaid, refLabel, actor) {
+  try {
+    const mem = db.prepare(`
+      SELECT m.*, t.name AS tier_name, t.points_multiplier
+      FROM loyalty_memberships m
+      LEFT JOIN loyalty_tiers t ON t.id = m.tier_id
+      WHERE m.customer_id = ? AND m.status = 'Active'
+    `).get(customerId);
+    if (!mem) return null;
+    const mult = Number(mem.points_multiplier || 1);
+    const pts = Math.floor((Number(amountPaid || 0) / 100) * mult);
+    if (pts <= 0) return null;
+    const nextBal = Number(mem.points_balance || 0) + pts;
+    db.prepare('INSERT INTO loyalty_points_ledger (id, customer_id, tx_type, points, balance_after, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('lpt'), customerId, 'POS Sale Earned', pts, nextBal, `Earned from ${refLabel} (${mult}× tier)`, actor);
+    db.prepare('UPDATE loyalty_memberships SET points_balance=?, lifetime_earned=lifetime_earned+? WHERE customer_id=?')
+      .run(nextBal, pts, customerId);
+    db.prepare('UPDATE customers SET loyalty_points=? WHERE id=?').run(nextBal, customerId);
+    return { pointsEarned: pts, newBalance: nextBal, tierName: mem.tier_name || 'Silver', multiplier: mult };
+  } catch (err) {
+    console.warn('POS loyalty award warning:', err.message);
+    return null;
+  }
+}
+
+router.get('/architecture-health', (_req, res) => {
+  const safeCount = (sql) => {
+    try { return Number(db.prepare(sql).get()?.cnt || 0); } catch { return 0; }
+  };
+  const safeSum = (sql) => {
+    try { return r2(db.prepare(sql).get()?.s || 0); } catch { return 0; }
+  };
+
+  res.json({
+    salesLayer: {
+      totalInvoices: safeCount('SELECT COUNT(*) AS cnt FROM invoices'),
+      issuedInvoices: safeCount("SELECT COUNT(*) AS cnt FROM invoices WHERE invoice_status = 'Issued'"),
+      draftInvoices: safeCount("SELECT COUNT(*) AS cnt FROM invoices WHERE invoice_status = 'Draft'"),
+      heldSales: safeCount('SELECT COUNT(*) AS cnt FROM pos_held_sales'),
+      activePromotions: safeCount("SELECT COUNT(*) AS cnt FROM promotion_campaigns WHERE status = 'Active'"),
+      activeDiscounts: safeCount("SELECT COUNT(*) AS cnt FROM pos_discounts WHERE status = 'Active'"),
+      activeTaxRules: safeCount("SELECT COUNT(*) AS cnt FROM pos_taxes WHERE status = 'Active'"),
+    },
+    transactionLayer: {
+      totalTransactions: safeCount('SELECT COUNT(*) AS cnt FROM payments'),
+      totalIncomingLkr: safeSum("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE direction='Incoming' AND status NOT IN ('Reversed','Failed')"),
+      openShifts: safeCount("SELECT COUNT(*) AS cnt FROM pos_register_shifts WHERE status = 'Open'"),
+      availableAdvancesLkr: safeSum('SELECT COALESCE(SUM(available_amount),0) AS s FROM customer_advances'),
+      creditAccounts: safeCount("SELECT COUNT(*) AS cnt FROM customer_credit_accounts WHERE status = 'Active'"),
+      pendingRefunds: safeCount("SELECT COUNT(*) AS cnt FROM pos_refunds WHERE status = 'Pending'"),
+      unreconciledCount: safeCount("SELECT COUNT(*) AS cnt FROM payments WHERE COALESCE(reconciliation_status,'Unreconciled') = 'Unreconciled'"),
+    },
+    operationsLayer: {
+      materialsCount: safeCount('SELECT COUNT(*) AS cnt FROM materials'),
+      stockOutMoves: safeCount("SELECT COUNT(*) AS cnt FROM stock_movements WHERE movement_type = 'OUT'"),
+      bespokePosOrders: safeCount("SELECT COUNT(*) AS cnt FROM orders WHERE order_source = 'POS Terminal'"),
+      productionTasks: safeCount('SELECT COUNT(*) AS cnt FROM production_tasks'),
+      deliveriesCount: safeCount('SELECT COUNT(*) AS cnt FROM deliveries'),
+      loyaltyMembers: safeCount("SELECT COUNT(*) AS cnt FROM loyalty_memberships WHERE status = 'Active'"),
+      activeMemberships: safeCount("SELECT COUNT(*) AS cnt FROM membership_accounts WHERE status = 'Active'"),
+    },
+    verifiedAt: new Date().toISOString(),
   });
 });
 

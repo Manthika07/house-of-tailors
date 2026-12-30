@@ -20,10 +20,12 @@ import PosNav from './PosNav';
 export default function PosDashboardScreen() {
   const { navigate } = useRouter();
   const [data, setData] = useState(null);
+  const [arch, setArch] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api.get('/api/pos/dashboard').then(setData).catch((e) => setError(e.message));
+    api.get('/api/pos/architecture-health').then(setArch).catch(() => {});
   }, []);
 
   if (error) return <div className="hot-alert-error">{error}</div>;
@@ -100,6 +102,50 @@ export default function PosDashboardScreen() {
           <button type="button" className="btn-outline btn-sm" onClick={() => navigate('/pos/receipts')}>Reprint Receipt</button>
         </div>
       </div>
+
+      {/* Live 3-Layer Enterprise POS Architecture Console */}
+      {arch && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
+          <div className="hot-card" style={{ borderTop: '3px solid #C49A3A' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+              <strong style={{ fontSize: '0.9rem', color: '#171717' }}>1. POS & Sales Layer</strong>
+              <span className="badge badge-green">Connected</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', fontSize: '0.78rem' }}>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/pos/invoices')}><span>Issued Invoices</span><strong>{arch.salesLayer.issuedInvoices}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/pos/held-sales')}><span>Held Sales</span><strong>{arch.salesLayer.heldSales}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/promotions/active')}><span>Active Promos</span><strong>{arch.salesLayer.activePromotions}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/pos/taxes')}><span>Tax Rules</span><strong>{arch.salesLayer.activeTaxRules}</strong></button>
+            </div>
+          </div>
+
+          <div className="hot-card" style={{ borderTop: '3px solid #171717' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+              <strong style={{ fontSize: '0.9rem', color: '#171717' }}>2. Central Transaction Layer</strong>
+              <span className="badge badge-green">Single Ledger</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', fontSize: '0.78rem' }}>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/payments/ledger')}><span>Ledger TXNs</span><strong>{arch.transactionLayer.totalTransactions}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/pos/register')}><span>Open Shifts</span><strong>{arch.transactionLayer.openShifts}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/payments/advance')}><span>Advances</span><strong>{formatLKR(arch.transactionLayer.availableAdvancesLkr)}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/payments/reconciliation')}><span>Unreconciled</span><strong>{arch.transactionLayer.unreconciledCount}</strong></button>
+            </div>
+          </div>
+
+          <div className="hot-card" style={{ borderTop: '3px solid #1F7A2B' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+              <strong style={{ fontSize: '0.9rem', color: '#171717' }}>3. Business Operations Layer</strong>
+              <span className="badge badge-green">Auto-Synced</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem', fontSize: '0.78rem' }}>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/materials')}><span>Stock / OUT</span><strong>{arch.operationsLayer.materialsCount} / {arch.operationsLayer.stockOutMoves}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/production/orders')}><span>Production</span><strong>{arch.operationsLayer.productionTasks}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/loyalty/members')}><span>Loyalty Mbrs</span><strong>{arch.operationsLayer.loyaltyMembers}</strong></button>
+              <button type="button" className="btn-outline btn-sm" style={{ justifyContent: 'space-between' }} onClick={() => navigate('/membership/members')}><span>Memberships</span><strong>{arch.operationsLayer.activeMemberships}</strong></button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="hot-grid-2" style={{ marginBottom: '1rem' }}>
         <div className="hot-card">
