@@ -1,14 +1,25 @@
+import {
+  Activity,
+  Archive,
+  Clock,
+  History,
+  LayoutDashboard,
+  PlusCircle,
+  ShoppingBag,
+  Star,
+} from 'lucide-react';
 import { useRouter } from '../../router';
+import '../membership/membership.css';
 
 export const ORDER_NAV_ITEMS = [
-  { label: 'Order Dashboard', path: '/orders/dashboard' },
-  { label: 'All Orders', path: '/orders' },
-  { label: 'Create New Order', path: '/orders/create' },
-  { label: 'Workflow & Tracking', path: '/orders/tracking/dashboard' },
-  { label: 'Due & Overdue', path: '/orders/due' },
-  { label: 'Order History', path: '/orders/history' },
-  { label: 'Archived Orders', path: '/orders/archived' },
-  { label: '★ Categories & Pricing', path: '/orders/categories/dashboard' },
+  { label: 'Order Dashboard', path: '/orders/dashboard', icon: LayoutDashboard },
+  { label: 'All Orders', path: '/orders', icon: ShoppingBag },
+  { label: 'Create New Order', path: '/orders/create', icon: PlusCircle },
+  { label: 'Workflow & Tracking', path: '/orders/tracking/dashboard', icon: Activity },
+  { label: 'Due & Overdue', path: '/orders/due', icon: Clock },
+  { label: 'Order History', path: '/orders/history', icon: History },
+  { label: 'Archived Orders', path: '/orders/archived', icon: Archive },
+  { label: 'Categories & Pricing', path: '/orders/categories/dashboard', icon: Star },
 ];
 
 export const ORDER_STATUS_FILTERS = [
@@ -34,18 +45,23 @@ export default function OrderNav({ activeStatus = '', onSelectStatus = null }) {
   };
 
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {ORDER_NAV_ITEMS.map((item) => (
-          <button
-            key={item.path}
-            type="button"
-            className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`}
-            onClick={() => navigate(item.path)}
-          >
-            {item.label}
-          </button>
-        ))}
+    <div className="no-print" style={{ marginBottom: '0.85rem' }}>
+      <div className="mbd-tab-bar" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem', marginBottom: onSelectStatus ? '0.5rem' : 0 }}>
+        {ORDER_NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.path}
+              type="button"
+              className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+              style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+              onClick={() => navigate(item.path)}
+            >
+              <Icon size={13} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {onSelectStatus && (
