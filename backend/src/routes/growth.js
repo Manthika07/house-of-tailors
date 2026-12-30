@@ -324,9 +324,61 @@ router.get('/promotions-ext/analytics', (_req, res) => {
 // 2. CUSTOMER LOYALTY & POINTS LEDGER
 // =========================================================================
 router.get('/loyalty/dashboard', (_req, res) => {
-  const members = db.prepare('SELECT * FROM loyalty_memberships').all();
+  const members = db.prepare(`
+    SELECT m.*, c.full_name, c.phone, c.customer_code, t.name AS tier_name, t.discount_pct, t.points_multiplier
+    FROM loyalty_memberships m
+    JOIN customers c ON c.id = m.customer_id
+    LEFT JOIN loyalty_tiers t ON t.id = m.tier_id
+    ORDER BY m.points_balance DESC
+  `).all();
   const tiers = db.prepare('SELECT * FROM loyalty_tiers ORDER BY min_lifetime_spend ASC').all();
-  const rewards = db.prepare('SELECT * FROM loyalty_rewards').all();
+  const rewards = db.prepare('SELECT * FROM loyalty_rewards ORDER BY points_required ASC').all();
+  const recentTransactions = db.prepare(`
+    SELECT l.*, c.full_name, c.customer_code
+    FROM loyalty_points_ledger l
+    JOIN customers c ON c.id = l.customer_id
+    ORDER BY l.created_at DESC
+    LIMIT 6
+  `).all();
+  const ledgerByType = db.prepare(`
+    SELECT tx_type, COUNT(*) AS tx_count,
+           COALESCE(SUM(CASE WHEN points > 0 THEN points ELSE 0 END), 0) AS earned_pts,
+           COALESCE(SUM(CASE WHEN points < 0 THEN ABS(points) ELSE 0 END), 0) AS redeemed_pts
+    FROM loyalty_points_ledger
+    GROUP BY tx_type
+    ORDER BY (earned_pts + redeemed_pts) DESC
+  `).all();
+  const activeCampaigns = db.prepare("SELECT * FROM loyalty_campaigns WHERE status = 'Active' ORDER BY end_date ASC LIMIT 4").all();
+  const earnRulesCount = db.prepare("SELECT COUNT(*) AS cnt FROM loyalty_earn_rules WHERE status = 'Active'").get().cnt;
+  const redeemRulesCount = db.prepare("SELECT COUNT(*) AS cnt FROM loyalty_redeem_rules WHERE status = 'Active'").get().cnt;
+  const expiringRows = db.prepare(`
+    SELECT e.*, c.full_name
+    FROM loyalty_expiry_records e
+    JOIN customers c ON c.id = e.customer_id
+    ORDER BY e.expiry_date ASC
+    LIMIT 4
+  `).all();
+
+  const tierBreakdown = tiers.map((t) => {
+    const tMembers = members.filter((m) => m.tier_id === t.id);
+    return {
+      id: t.id,
+      name: t.name,
+      minSpend: Number(t.min_lifetime_spend || 0),
+      discountPct: Number(t.discount_pct || 0),
+      pointsMultiplier: Number(t.points_multiplier || 1),
+      benefits: t.benefits,
+      count: tMembers.length,
+      pointsBalance: tMembers.reduce((s, m) => s + Number(m.points_balance || 0), 0),
+    };
+  });
+
+  const segments = [
+    { label: 'Champions (200+ pts)', count: members.filter((m) => Number(m.points_balance) >= 200).length, color: '#C49A3A' },
+    { label: 'Growing (50–199 pts)', count: members.filter((m) => Number(m.points_balance) >= 50 && Number(m.points_balance) < 200).length, color: '#5B4616' },
+    { label: 'Starter (<50 pts)', count: members.filter((m) => Number(m.points_balance) < 50).length, color: '#9AA3AE' },
+  ];
+
   res.json({
     kpis: {
       totalMembers: members.length,
@@ -336,9 +388,20 @@ router.get('/loyalty/dashboard', (_req, res) => {
       totalPointsRedeemed: members.reduce((s, m) => s + Number(m.lifetime_redeemed || 0), 0),
       outstandingPoints: members.reduce((s, m) => s + Number(m.points_balance || 0), 0),
       rewardsRedeemed: rewards.reduce((s, r) => s + Number(r.redeemed_count || 0), 0),
+      activeCampaignsCount: activeCampaigns.length,
+      earnRulesCount,
+      redeemRulesCount,
+      expiringPointsTotal: expiringRows.reduce((s, r) => s + Number(r.points_expiring || r.points || 0), 0),
     },
     tiers,
+    tierBreakdown,
     rewards,
+    topMembers: members.slice(0, 5),
+    recentTransactions,
+    ledgerByType,
+    activeCampaigns,
+    expiringRows,
+    segments,
   });
 });
 
