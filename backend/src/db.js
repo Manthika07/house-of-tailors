@@ -2029,6 +2029,31 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== ADVANCED ORDER TRACKING ====================
+  CREATE TABLE IF NOT EXISTS order_delays (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    delay_category TEXT NOT NULL,
+    days_delayed INTEGER NOT NULL DEFAULT 1,
+    revised_due_date TEXT,
+    notes TEXT,
+    reported_by TEXT DEFAULT 'Sinethyaa K.',
+    escalated INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Open',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS order_tracking_events (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    stage TEXT,
+    description TEXT NOT NULL,
+    is_customer_visible INTEGER NOT NULL DEFAULT 1,
+    actor TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -2634,6 +2659,7 @@ const safeAlters = [
   "ALTER TABLE materials ADD COLUMN location_code TEXT",
   "ALTER TABLE tailoring_categories ADD COLUMN digital_code TEXT",
   "ALTER TABLE tailoring_types ADD COLUMN digital_code TEXT",
+  "ALTER TABLE orders ADD COLUMN tracking_token TEXT",
 ];
 for (const sql of safeAlters) {
   try {

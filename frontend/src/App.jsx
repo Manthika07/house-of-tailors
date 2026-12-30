@@ -25,6 +25,12 @@ import {
   ServiceCatalogueScreen,
   TailoringTypesScreen,
 } from './modules/orders/ServiceCatalogueScreens';
+import {
+  AllOrderTrackingScreen,
+  OrderTrackingDashboardScreen,
+  OrderTrackingDetailScreen,
+  PublicCustomerTrackerScreen,
+} from './modules/orders/OrderTrackingSuiteScreens';
 import CustomerDashboardScreen from './modules/customers/CustomerDashboardScreen';
 import AllCustomersScreen from './modules/customers/AllCustomersScreen';
 import CustomerDirectoryScreen from './modules/customers/CustomerDirectoryScreen';
@@ -308,7 +314,24 @@ function AppRoutes({ user }) {
   if (path === '/orders/dashboard' || path === '/orders/overview') return <OrderDashboardScreen />;
   if (path === '/orders') return <AllOrdersScreen />;
   if (path === '/orders/create' || path === '/orders/new') return <OrderFormScreen />;
-  if (path === '/orders/tracking') return <OrderTrackingScreen />;
+  // Advanced Order Tracking Suite (replaces simple tracking view)
+  if (path === '/orders/tracking/dashboard' || path === '/orders/tracking/reports') return <OrderTrackingDashboardScreen />;
+  if (path === '/orders/tracking' || path === '/orders/tracking/live' || path === '/orders/tracking/history') return <AllOrderTrackingScreen />;
+  if (path === '/orders/tracking/pending') return <AllOrderTrackingScreen view="pending" title="Pending Orders Tracking" />;
+  if (path === '/orders/tracking/confirmed') return <AllOrderTrackingScreen view="confirmed" title="Confirmed Orders Tracking" />;
+  if (path === '/orders/tracking/production') return <AllOrderTrackingScreen view="production" title="Production Tracking" />;
+  if (path === '/orders/tracking/quality') return <AllOrderTrackingScreen view="quality" title="Quality Inspection Queue" />;
+  if (path === '/orders/tracking/fitting' || path === '/orders/tracking/rework') return <AllOrderTrackingScreen view="fitting" title="Fitting & Rework Orders" />;
+  if (path === '/orders/tracking/collection') return <AllOrderTrackingScreen view="collection" title="Ready for Collection" />;
+  if (path === '/orders/tracking/delivery') return <AllOrderTrackingScreen view="delivery" title="Delivery Tracking" />;
+  if (path === '/orders/tracking/delayed') return <AllOrderTrackingScreen view="delayed" title="Delayed Orders" />;
+  if (path === '/orders/tracking/overdue') return <AllOrderTrackingScreen view="overdue" title="Overdue Orders" />;
+  if (path === '/orders/tracking/completed') return <AllOrderTrackingScreen view="completed" title="Completed Orders Tracking" />;
+  if (path === '/orders/tracking/cancelled') return <AllOrderTrackingScreen view="cancelled" title="Cancelled Orders Tracking" />;
+  m = matchPath('/orders/tracking/:orderId', path);
+  if (m) return <OrderTrackingDetailScreen orderId={m.orderId} />;
+  m = matchPath('/track/:token', path);
+  if (m) return <PublicCustomerTrackerScreen token={m.token} />;
   if (path === '/orders/due') return <DueOrdersScreen />;
   if (path === '/orders/overdue') return <DueOrdersScreen overdueOnly />;
   if (path === '/orders/history') return <OrderHistoryScreen />;
@@ -869,6 +892,13 @@ export default function App() {
         HOUSE OF TAILORS...
       </div>
     );
+  }
+
+  // Public Customer-Facing Order Tracker (safe opaque token, no staff login required)
+  const pubTrackPath = typeof window !== 'undefined' ? window.location.pathname : '';
+  const pubTrackMatch = matchPath('/track/:token', pubTrackPath);
+  if (pubTrackMatch) {
+    return <PublicCustomerTrackerScreen token={pubTrackMatch.token} />;
   }
 
   if (!user) {

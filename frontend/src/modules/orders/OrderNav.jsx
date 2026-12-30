@@ -4,7 +4,7 @@ export const ORDER_NAV_ITEMS = [
   { label: 'Order Dashboard', path: '/orders/dashboard' },
   { label: 'All Orders', path: '/orders' },
   { label: 'Create New Order', path: '/orders/create' },
-  { label: 'Workflow & Tracking', path: '/orders/tracking' },
+  { label: 'Workflow & Tracking', path: '/orders/tracking/dashboard' },
   { label: 'Due & Overdue', path: '/orders/due' },
   { label: 'Order History', path: '/orders/history' },
   { label: 'Archived Orders', path: '/orders/archived' },
