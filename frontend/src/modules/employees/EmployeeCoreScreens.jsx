@@ -17,6 +17,7 @@ import {
   Lock,
   MoreVertical,
   Phone,
+  Plane,
   Plus,
   Printer,
   RotateCcw,
@@ -48,6 +49,17 @@ function deptIcon(dept = '') {
   if (d.includes('fin')) return Wallet;
   if (d.includes('deliv')) return Truck;
   return Building2;
+}
+
+function deptBadgeStyle(dept = '') {
+  const d = String(dept).toLowerCase();
+  if (d.includes('admin')) return { bg: '#E8F0FE', color: '#1D4ED8' };
+  if (d.includes('tailor')) return { bg: '#F1ECFB', color: '#6D28D9' };
+  if (d.includes('prod')) return { bg: '#EAF7EC', color: '#1B7A2C' };
+  if (d.includes('fin')) return { bg: '#FEF6E5', color: '#A16207' };
+  if (d.includes('deliv')) return { bg: '#E6F5FB', color: '#0369A1' };
+  if (d.includes('sales')) return { bg: '#FDECEC', color: '#B42318' };
+  return { bg: '#F4F1E9', color: '#4E4A42' };
 }
 
 function attPillCls(att = '') {
@@ -123,6 +135,7 @@ export function EmployeeListScreen() {
   const [dept, setDept] = useState('');
   const [status, setStatus] = useState('');
   const [empType, setEmpType] = useState('');
+  const [joinRange, setJoinRange] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -147,8 +160,15 @@ export function EmployeeListScreen() {
     if (dept && (e.department || 'Tailoring') !== dept) return false;
     if (status && e.status !== status) return false;
     if (empType && (e.employment_type || 'Full-Time') !== empType) return false;
+    if (joinRange) {
+      const jd = String(e.joined_date || '');
+      const now = new Date();
+      if (joinRange === 'year' && !jd.startsWith(String(now.getFullYear()))) return false;
+      if (joinRange === 'month' && !jd.startsWith(now.toISOString().slice(0, 7))) return false;
+      if (joinRange === '90d' && jd < new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10)) return false;
+    }
     return true;
-  }), [emps, search, dept, status, empType]);
+  }), [emps, search, dept, status, empType, joinRange]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -183,15 +203,15 @@ export function EmployeeListScreen() {
   }
 
   function resetFilters() {
-    setSearch(''); setDept(''); setStatus(''); setEmpType(''); setPage(1);
+    setSearch(''); setDept(''); setStatus(''); setEmpType(''); setJoinRange(''); setPage(1);
   }
 
   const kpiCards = [
     { label: 'Total Employees', value: k.totalEmployees, sub: 'Staff master', icon: Users, cls: 'gold', tint: 'tint-cream' },
     { label: 'Active Employees', value: k.activeEmployees, sub: `(${pct(k.activeEmployees)})`, icon: UserCheck, cls: 'green', tint: 'tint-green' },
-    { label: 'On Leave', value: k.onLeaveToday, sub: `(${pct(k.onLeaveToday)})`, icon: Clock, cls: 'amber', tint: 'tint-yellow' },
     { label: 'Present Today', value: k.presentToday, sub: `(${pct(k.presentToday)})`, icon: CalendarCheck, cls: 'green', tint: 'tint-green' },
     { label: 'Late Today', value: k.lateToday, sub: `(${pct(k.lateToday)})`, icon: Clock, cls: 'red', tint: 'tint-red' },
+    { label: 'On Leave', value: k.onLeaveToday, sub: `(${pct(k.onLeaveToday)})`, icon: Plane, cls: 'amber', tint: 'tint-yellow' },
     { label: 'Pending Leave', value: k.pendingLeaveRequests, sub: 'Awaiting review', icon: Hourglass, cls: 'bronze', tint: 'tint-warm' },
     { label: 'Departments', value: departments.length, sub: 'Active units', icon: Briefcase, cls: 'gold', tint: 'tint-sand' },
   ];
@@ -317,7 +337,13 @@ export function EmployeeListScreen() {
             <option value="">Type: All Types</option>
             {empTypes.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
-          <button type="button" className="btn-gold btn-sm" onClick={load}><Filter size={13} /> Refresh</button>
+          <select className="mbm-filter-select" value={joinRange} onChange={(e) => { setJoinRange(e.target.value); setPage(1); }}>
+            <option value="">Join Date: All Time</option>
+            <option value="month">This Month</option>
+            <option value="90d">Last 90 Days</option>
+            <option value="year">This Year</option>
+          </select>
+          <button type="button" className="btn-gold btn-sm" onClick={load}><Filter size={13} /> Apply Filter</button>
           <button type="button" className="mbm-more-btn" onClick={resetFilters}><RotateCcw size={13} /> Reset</button>
         </div>
       </div>
@@ -375,7 +401,11 @@ export function EmployeeListScreen() {
                       </div>
                     </td>
                     <td>{e.role}</td>
-                    <td>{e.department || 'Tailoring'}</td>
+                    <td>
+                      <span style={{ padding: '0.2rem 0.56rem', borderRadius: 7, fontSize: '0.71rem', fontWeight: 700, background: deptBadgeStyle(e.department).bg, color: deptBadgeStyle(e.department).color, whiteSpace: 'nowrap' }}>
+                        {e.department || 'Tailoring'}
+                      </span>
+                    </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#4E4A42', fontSize: '0.76rem' }}>
                         <Phone size={12} color="#9B7520" /> {e.phone || '—'}
@@ -407,6 +437,7 @@ export function EmployeeListScreen() {
                       <div className="mbm-actions" onClick={(ev) => ev.stopPropagation()}>
                         <button type="button" className="mbm-icon-btn" title="View Employee" onClick={() => navigate(`/employees/${e.id}`)}><Eye size={14} /></button>
                         <button type="button" className="mbm-icon-btn" title="Edit Employee" onClick={() => navigate(`/employees/${e.id}/edit`)}><Edit3 size={13} /></button>
+                        <button type="button" className="mbm-icon-btn" title="Archive Employee" style={{ color: '#B42318' }} onClick={() => archive(e)}><Archive size={13} /></button>
                         <button type="button" className="mbm-icon-btn" title="More Actions" onClick={() => setOpenMenuId((cur) => (cur === e.id ? null : e.id))}><MoreVertical size={14} /></button>
                         {openMenuId === e.id && (
                           <div className="mbm-popover">
