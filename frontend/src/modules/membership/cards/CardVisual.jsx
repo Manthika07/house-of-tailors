@@ -153,36 +153,39 @@ export default function CardVisual({
 
   if (side === 'back') {
     return (
-      <div style={baseStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${accent}44`, paddingBottom: '0.55rem' }}>
-          <div>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', color: accent }}>HOUSE OF TAILORS</div>
-            <div style={{ fontSize: '0.56rem', opacity: 0.82 }}>houseoftailors.lk • +94 11 269 1977 • Nugegoda Flagship</div>
-          </div>
-          <span style={{ fontSize: '0.6rem', fontWeight: 700, color: accent }}>{cardNo}</span>
-        </div>
+      <div style={{ ...baseStyle, padding: 0 }}>
+        {/* Gold curved decorative wave bottom */}
+        <svg viewBox="0 0 420 75" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: 56, pointerEvents: 'none' }}>
+          <path d="M0,45 Q130,5 250,38 T420,18 L420,75 L0,75 Z" fill={accent} opacity="0.28" />
+          <path d="M0,56 Q160,18 300,48 T420,30 L420,75 L0,75 Z" fill={accent} opacity="0.92" />
+        </svg>
 
-        <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', margin: '0.75rem 0', flexWrap: 'wrap' }}>
-          {showQr && (
-            <div style={{ textAlign: 'center' }}>
-              <TokenQrSvg token={token} size={isPortrait ? 92 : 76} fg="#171717" bg="#FFFFFF" />
-              <div style={{ fontSize: '0.5rem', opacity: 0.75, marginTop: 3, letterSpacing: '0.05em' }}>OPAQUE TOKEN</div>
+        <div style={{ display: 'grid', gridTemplateColumns: isPortrait ? '1fr' : '1.1fr 0.9fr', gap: '0.75rem', padding: '1.1rem 1.2rem 0.5rem', flex: 1, position: 'relative', zIndex: 1, alignItems: 'center' }}>
+          <div>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: accent, marginBottom: '0.45rem' }}>Member Benefits</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.26rem', fontSize: '0.64rem', opacity: 0.92, lineHeight: 1.3 }}>
+              <div><span style={{ color: accent, fontWeight: 800 }}>✓</span> Member Pricing & Exclusive Offers</div>
+              <div><span style={{ color: accent, fontWeight: 800 }}>✓</span> Priority Fitting Appointments</div>
+              <div><span style={{ color: accent, fontWeight: 800 }}>✓</span> Loyalty Points Multiplier</div>
+              <div><span style={{ color: accent, fontWeight: 800 }}>✓</span> Complimentary Minor Alterations</div>
+              <div><span style={{ color: accent, fontWeight: 800 }}>✓</span> Special Collection Previews</div>
             </div>
-          )}
-          <div style={{ flex: 1, minWidth: 140 }}>
-            {showBenefits && (
-              <div style={{ fontSize: '0.66rem', lineHeight: 1.45, marginBottom: '0.45rem', opacity: 0.92 }}>
-                <strong style={{ color: accent, display: 'block', fontSize: '0.62rem', letterSpacing: '0.08em' }}>TIER PRIVILEGES ({tierName.toUpperCase()})</strong>
-                {card.benefits_summary || 'Member discount, priority fittings & exclusive offers.'}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem', borderLeft: isPortrait ? 'none' : `1px solid ${accent}33`, paddingLeft: isPortrait ? 0 : '0.7rem' }}>
+            {showQr && <TokenQrSvg token={token} size={isPortrait ? 86 : 74} fg="#171717" bg="#FFFFFF" />}
+            {showBarcode && (
+              <div style={{ background: '#FFFFFF', padding: '0.22rem 0.4rem', borderRadius: 5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <TokenBarcodeSvg value={barcode} width={118} height={24} color="#171717" />
               </div>
             )}
-            <div style={{ fontSize: '0.56rem', lineHeight: 1.38, opacity: 0.75 }}>{terms}</div>
+            <div style={{ fontFamily: "'Courier New', monospace", fontSize: '0.62rem', letterSpacing: '0.1em', opacity: 0.9 }}>{memberNo}</div>
           </div>
         </div>
 
-        <div style={{ borderTop: `1px dashed ${accent}55`, paddingTop: '0.55rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          {showBarcode && <TokenBarcodeSvg value={barcode} width={isPortrait ? 200 : 240} height={28} color={textCol} />}
-          <div style={{ fontFamily: "'Courier New', monospace", fontSize: '0.62rem', letterSpacing: '0.16em', color: accent }}>{barcode}</div>
+        <div style={{ position: 'relative', zIndex: 1, padding: '0.38rem 1.15rem 0.55rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.58rem', fontWeight: 800, color: '#171717' }}>
+          <span>☎ +94 11 269 1977</span>
+          <span>🌐 www.houseoftailors.lk</span>
         </div>
       </div>
     );
@@ -191,9 +194,11 @@ export default function CardVisual({
   // FRONT FACE
   return (
     <div style={baseStyle}>
-      {/* Subtle geometric accent */}
-      <div style={{ position: 'absolute', right: -45, top: -45, width: 150, height: 150, borderRadius: '50%', border: `1px solid ${accent}2E`, pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', left: -35, bottom: -55, width: 130, height: 130, borderRadius: '50%', border: `1px solid ${accent}22`, pointerEvents: 'none' }} />
+      {/* Luxury curved gold wave bottom-right accent */}
+      <svg viewBox="0 0 420 90" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', height: 68, pointerEvents: 'none' }}>
+        <path d="M0,78 Q170,68 290,34 T420,8 L420,90 L0,90 Z" fill={accent} opacity="0.22" />
+        <path d="M80,90 Q240,56 360,24 T420,18 L420,90 Z" fill={accent} opacity="0.55" />
+      </svg>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem', position: 'relative', zIndex: 1 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>

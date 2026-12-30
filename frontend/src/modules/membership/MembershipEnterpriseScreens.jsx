@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Bell, Building2, CheckCircle2, Play, Plus, RefreshCw, ShieldAlert, TrendingUp, Users } from 'lucide-react';
+import { Bell, Building2, CheckCircle2, Clock, CreditCard, Download, Eye, History, Image, Layers, PauseCircle, Play, Plus, Printer, RefreshCw, Share2, ShieldAlert, ShieldCheck, Trash2, TrendingUp, Users } from 'lucide-react';
 import { api, formatLKR } from '../../api/client';
 import { PageHeader, StatusBadge } from '../../components/ui';
 import { useRouter } from '../../router';
 import { LuxuryMembershipCard, MembershipNav } from './MembershipScreens';
+import CardVisual from './cards/CardVisual';
 
 // ---------------- 12-TAB FULL ENTERPRISE MEMBER PROFILE ----------------
 const PROFILE_TABS = [
@@ -25,6 +26,8 @@ export function MembershipFullProfileScreen({ memberId }) {
   const { navigate } = useRouter();
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('overview');
+  const [cardSubTab, setCardSubTab] = useState('overview');
+  const [verifyRes, setVerifyRes] = useState(null);
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -124,11 +127,201 @@ export function MembershipFullProfileScreen({ memberId }) {
         </div>
       )}
 
-      {tab === 'cards' && (
-        <div className="hot-card">
-          <table className="hot-table"><thead><tr><th>Card #</th><th>Tier</th><th>Issued</th><th>Valid Thru</th><th>Status</th><th></th></tr></thead><tbody>{data.cards.map((c) => <tr key={c.id}><td><strong>{c.card_no}</strong></td><td>{c.tier_name}</td><td>{c.issued_date}</td><td>{c.valid_until}</td><td><StatusBadge status={c.status} /></td><td><button type="button" className="btn-outline btn-sm" onClick={() => navigate(`/membership/cards/${c.id}`)}>Manage</button></td></tr>)}</tbody></table>
-        </div>
-      )}
+      {tab === 'cards' && (() => {
+        const activeCard = data.cards.find((c) => c.status === 'Active') || data.cards[0] || null;
+        const cardData = activeCard ? {
+          ...activeCard,
+          member_no: m.member_no,
+          holder_name: m.full_name,
+          tier_name: activeCard.tier_name || m.tier_name,
+          card_type_name: activeCard.card_type_name || 'Physical & Digital',
+          benefits_summary: m.benefits_summary,
+        } : null;
+        const cardDesign = {
+          bgPrimary: '#171717',
+          bgSecondary: '#302512',
+          accentColor: '#C49A3A',
+          textColor: '#FFFFFF',
+          showPhoto: true,
+          showQr: true,
+          showBarcode: true,
+          showExpiry: true,
+          showBenefits: true,
+        };
+
+        async function dlSvg(side) {
+          if (!activeCard) return;
+          const token = localStorage.getItem('hot_token') || sessionStorage.getItem('hot_token');
+          const r = await fetch(`/api/membership-cards/cards/${activeCard.id}/preview/${side}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (!r.ok) return;
+          const blob = await r.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = `${activeCard.card_no}-${side}.svg`; a.click();
+          URL.revokeObjectURL(url);
+        }
+
+        async function cardAction(action) {
+          if (!activeCard) return;
+          setErr(''); setMsg('');
+          try {
+            if (action === 'suspend') {
+              await api.post(`/api/membership-cards/cards/${activeCard.id}/suspend`, { reason: 'Suspended from Member Profile' });
+              setMsg(`Card ${activeCard.card_no} suspended.`);
+            } else if (action === 'revoke') {
+              await api.post(`/api/membership-cards/cards/${activeCard.id}/revoke`, { reason: 'Revoked from Member Profile' });
+              setMsg(`Card ${activeCard.card_no} revoked.`);
+            } else if (action === 'replace') {
+              const r = await api.post(`/api/membership-cards/cards/${activeCard.id}/replace`, { reason: 'Replacement requested from Member Profile' });
+              setMsg(`Issued replacement card ${r.newCard.card_no}.`);
+            } else if (action === 'verify') {
+              const r = await api.get(`/api/membership-cards/verify/${activeCard.verification_token}`);
+              setVerifyRes(r);
+            }
+            load();
+          } catch (ex) { setErr(ex.message); }
+        }
+
+        return (
+          <div>
+            {/* Inner Card Sub-Tabs */}
+            <div className="no-print" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+              {[
+                ['overview', 'Card Overview', CreditCard],
+                ['design', 'Card Design', Layers],
+                ['issuance', 'Issuance', CheckCircle2],
+                ['history', 'History', History],
+                ['verification', 'Verification', ShieldCheck],
+              ].map(([id, lbl, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { setCardSubTab(id); if (id === 'verification') cardAction('verify'); }}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                    padding: '0.4rem 0.8rem', borderRadius: 9,
+                    border: cardSubTab === id ? '1.5px solid #C49A3A' : '1px solid #E5E0D5',
+                    background: cardSubTab === id ? '#171717' : '#FFFFFF',
+                    color: cardSubTab === id ? '#C49A3A' : '#3D3B36',
+                    fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
+                  }}
+                >
+                  <Icon size={13} /> {lbl}
+                </button>
+              ))}
+            </div>
+
+            {!activeCard ? (
+              <div className="hot-card" style={{ textAlign: 'center', padding: '2rem' }}>
+                <div style={{ color: '#6B6A65', marginBottom: '0.8rem' }}>No membership card issued yet for {m.full_name}.</div>
+                <button type="button" className="btn-gold" onClick={() => navigate('/membership/cards')}>Go to Cards & Issue</button>
+              </div>
+            ) : cardSubTab === 'overview' ? (
+              <>
+                {/* 3-Column Front | Back | Card Information */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 295px', gap: '0.9rem', marginBottom: '0.9rem', alignItems: 'stretch' }}>
+                  <div className="hot-card" style={{ background: '#FCFBF8' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CreditCard size={14} /> Front Side
+                    </div>
+                    <CardVisual card={cardData} design={cardDesign} side="front" mode="physical" />
+                  </div>
+                  <div className="hot-card" style={{ background: '#FCFBF8' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CreditCard size={14} /> Back Side
+                    </div>
+                    <CardVisual card={cardData} design={cardDesign} side="back" mode="physical" />
+                  </div>
+                  <div className="hot-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <h3 style={{ margin: '0 0 0.45rem', fontSize: '0.9rem' }}>Card Information</h3>
+                    <div className="pos-summary-line"><span>Card Type</span><strong>{activeCard.card_format || 'Physical & Digital'}</strong></div>
+                    <div className="pos-summary-line"><span>Card Status</span><StatusBadge status={activeCard.status} /></div>
+                    <div className="pos-summary-line"><span>Card Number</span><strong>{m.member_no}</strong></div>
+                    <div className="pos-summary-line"><span>Plan</span><strong>{m.plan_name}</strong></div>
+                    <div className="pos-summary-line"><span>Tier</span><strong>{m.tier_name}</strong></div>
+                    <div className="pos-summary-line"><span>Issue Date</span><strong>{activeCard.issued_date}</strong></div>
+                    <div className="pos-summary-line"><span>Valid Thru</span><strong>{activeCard.valid_until}</strong></div>
+                    <div className="pos-summary-line"><span>Auto Renewal</span><strong style={{ color: m.auto_renew ? '#1F7A2B' : '#6B6A65' }}>{m.auto_renew ? '✓ Enabled' : 'Disabled'}</strong></div>
+                  </div>
+                </div>
+
+                {/* 7-Button Horizontal Action Bar */}
+                <div className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.5rem', marginBottom: '0.9rem' }}>
+                  <button type="button" className="btn-gold" style={{ justifyContent: 'center' }} onClick={() => window.print()}><Printer size={14} /> Print Card</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF' }} onClick={() => navigate(`/membership/cards/preview/${activeCard.id}`)}><Download size={14} /> Download PDF</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF' }} onClick={() => dlSvg('front')}><Image size={14} /> Download Image</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF' }} onClick={() => { navigator.clipboard?.writeText(activeCard.verification_token || ''); setMsg('Digital card verification token copied.'); }}><Share2 size={14} /> Share Digital Card</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF' }} onClick={() => cardAction('replace')}><RefreshCw size={14} /> Replace Card</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF' }} onClick={() => cardAction('suspend')}><PauseCircle size={14} /> Suspend Card</button>
+                  <button type="button" className="btn-outline" style={{ justifyContent: 'center', background: '#FFFFFF', color: '#B42318', borderColor: '#F3B4B0' }} onClick={() => cardAction('revoke')}><Trash2 size={14} /> Revoke Card</button>
+                </div>
+
+                {/* Bottom 2-Column: Card Details | Card History */}
+                <div className="hot-grid-2">
+                  <div className="hot-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '0.92rem' }}>Card Details</h3>
+                      <button type="button" className="btn-outline btn-sm" onClick={() => navigate('/membership/cards/design-studio')}><Eye size={12} /> Preview Template</button>
+                    </div>
+                    <div className="pos-summary-line"><span>Template</span><strong>{m.tier_name} – Signature v{activeCard.version_no || 1}</strong></div>
+                    <div className="pos-summary-line"><span>Dimensions</span><strong>85.6 mm × 53.98 mm (CR80)</strong></div>
+                    <div className="pos-summary-line"><span>Print Type</span><strong>PVC Card (0.76 mm)</strong></div>
+                    <div className="pos-summary-line"><span>QR Code</span><strong>Enabled (Opaque Verification Token)</strong></div>
+                    <div className="pos-summary-line"><span>Barcode</span><strong>Code128 ({activeCard.barcode_value || 'Auto'})</strong></div>
+                    <div className="pos-summary-line"><span>Prints Logged</span><strong>{activeCard.printed_count || 0}</strong></div>
+                  </div>
+
+                  <div className="hot-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <h3 style={{ margin: 0, fontSize: '0.92rem' }}>Card History</h3>
+                      <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/membership/cards/history')}>View All</button>
+                    </div>
+                    <table className="hot-table">
+                      <thead><tr><th>Date</th><th>Action</th><th>Details</th><th>By</th></tr></thead>
+                      <tbody>
+                        {data.history.slice(0, 5).map((h) => (
+                          <tr key={h.id}><td><Clock size={11} /> {String(h.created_at).slice(0, 10)}</td><td><StatusBadge status={h.event_type === 'Registered' ? 'Active' : 'Pending'} /> {h.event_type}</td><td>{h.reason}</td><td>{h.actor}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            ) : cardSubTab === 'design' ? (
+              <div className="hot-card">
+                <h3 style={{ marginTop: 0 }}>Card Design Studio Integration</h3>
+                <p style={{ fontSize: '0.84rem', color: '#5D5A52' }}>This card inherits its layout, theme colors, typography, QR & barcode placement from the central saved template.</p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn-gold" onClick={() => navigate('/membership/cards/design-studio')}>Open Card Design Studio</button>
+                  <button type="button" className="btn-outline" onClick={() => dlSvg('front')}>Download Front SVG</button>
+                  <button type="button" className="btn-outline" onClick={() => dlSvg('back')}>Download Back SVG</button>
+                </div>
+              </div>
+            ) : cardSubTab === 'issuance' ? (
+              <div className="hot-card">
+                <table className="hot-table"><thead><tr><th>Card #</th><th>Tier</th><th>Issued</th><th>Valid Thru</th><th>Ver.</th><th>Status</th><th></th></tr></thead><tbody>{data.cards.map((c) => <tr key={c.id}><td><strong>{c.card_no}</strong></td><td>{c.tier_name}</td><td>{c.issued_date}</td><td>{c.valid_until}</td><td>v{c.version_no || 1}</td><td><StatusBadge status={c.status} /></td><td><button type="button" className="btn-outline btn-sm" onClick={() => navigate(`/membership/cards/${c.id}`)}>Manage</button></td></tr>)}</tbody></table>
+              </div>
+            ) : cardSubTab === 'history' ? (
+              <div className="hot-card">
+                <table className="hot-table"><thead><tr><th>Date</th><th>Event</th><th>Change</th><th>Reason</th><th>By</th></tr></thead><tbody>{data.history.map((h) => <tr key={h.id}><td>{String(h.created_at).slice(0, 16)}</td><td><strong>{h.event_type}</strong></td><td>{h.old_value} → {h.new_value}</td><td>{h.reason}</td><td>{h.actor}</td></tr>)}</tbody></table>
+              </div>
+            ) : (
+              <div className="hot-card">
+                <h3 style={{ marginTop: 0 }}>Live Opaque-Token Verification</h3>
+                <div style={{ fontSize: '0.8rem', marginBottom: '0.6rem' }}>Token: <code>{activeCard.verification_token}</code></div>
+                <button type="button" className="btn-gold btn-sm" onClick={() => cardAction('verify')}>Run Backend Verify</button>
+                {verifyRes && (
+                  <div style={{ marginTop: '0.8rem', padding: '0.75rem', borderRadius: 9, background: verifyRes.valid ? '#EAF6EC' : '#FDECEC', fontSize: '0.82rem' }}>
+                    <strong>{verifyRes.valid ? '✓ VALID ACTIVE CARD' : `✕ ${verifyRes.status}`}</strong> — {verifyRes.message}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {tab === 'benefits' && (
         <div className="hot-card"><table className="hot-table"><thead><tr><th>Code</th><th>Benefit</th><th>Category</th><th>Scope</th><th>Value</th></tr></thead><tbody>{data.benefits.map((b) => <tr key={b.id}><td><strong>{b.code}</strong></td><td>{b.name}</td><td>{b.category}</td><td>{b.tier_scope}</td><td><strong>{b.value_label}</strong></td></tr>)}</tbody></table></div>
