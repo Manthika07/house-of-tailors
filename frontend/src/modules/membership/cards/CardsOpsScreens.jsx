@@ -6,6 +6,21 @@ import { useRouter } from '../../../router';
 import CardVisual from './CardVisual';
 import { CardsSubNav } from './CardsCoreScreens';
 
+async function downloadCardSvg(cardId, cardNo, side) {
+  const token = localStorage.getItem('hot_token') || sessionStorage.getItem('hot_token');
+  const res = await fetch(`/api/membership-cards/cards/${cardId}/preview/${side}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${cardNo || 'card'}-${side}.svg`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // ---------------- 5. CUSTOMER-WISE LIVE CARD PREVIEW ----------------
 export function CustomerCardsScreen() {
   const { navigate } = useRouter();
@@ -96,6 +111,8 @@ export function CustomerCardsScreen() {
               </div>
 
               <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button type="button" className="btn-outline btn-sm" onClick={() => downloadCardSvg(selected.id, selected.card_no, 'front')}>Download Front (SVG)</button>
+                <button type="button" className="btn-outline btn-sm" onClick={() => downloadCardSvg(selected.id, selected.card_no, 'back')}>Download Back (SVG)</button>
                 <button type="button" className="btn-outline btn-sm" onClick={() => navigator.clipboard?.writeText(selected.verification_token || '')}>
                   <Copy size={13} /> Copy Verify Token
                 </button>
@@ -134,6 +151,8 @@ export function CardPreviewScreen({ cardId }) {
           <>
             <button type="button" className={mode === 'physical' ? 'btn-dark btn-sm no-print' : 'btn-outline btn-sm no-print'} onClick={() => setMode('physical')}>Physical</button>
             <button type="button" className={mode === 'digital' ? 'btn-dark btn-sm no-print' : 'btn-outline btn-sm no-print'} onClick={() => setMode('digital')}>Digital</button>
+            <button type="button" className="btn-outline btn-sm no-print" onClick={() => downloadCardSvg(c.id, c.card_no, 'front')}>Front SVG</button>
+            <button type="button" className="btn-outline btn-sm no-print" onClick={() => downloadCardSvg(c.id, c.card_no, 'back')}>Back SVG</button>
             <button type="button" className="btn-gold no-print" onClick={() => window.print()}><Printer size={14} /> Print / PDF</button>
           </>
         }

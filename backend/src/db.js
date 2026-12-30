@@ -1482,6 +1482,26 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS membership_card_template_versions (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL REFERENCES membership_card_templates(id) ON DELETE CASCADE,
+    version_no INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL,
+    snapshot_json TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_card_print_jobs (
+    id TEXT PRIMARY KEY,
+    card_id TEXT NOT NULL REFERENCES membership_cards(id) ON DELETE CASCADE,
+    job_no TEXT UNIQUE NOT NULL,
+    format TEXT DEFAULT 'CR80 Front & Back',
+    status TEXT DEFAULT 'Completed',
+    printed_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   -- ==================== COMPLETE POS PAYMENT MANAGEMENT (LINKED TO CENTRAL payments) ====================
   CREATE TABLE IF NOT EXISTS credit_accounts (
     id TEXT PRIMARY KEY,

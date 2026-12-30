@@ -424,6 +424,169 @@ router.get('/settings', (_req, res) => {
   res.json({ settings: db.prepare("SELECT * FROM membership_card_settings WHERE id='default'").get() });
 });
 
+// =========================================================================
+// SERVER-RENDERED PRINT-READY SVG FRONT & BACK (Single Source of Truth!)
+// =========================================================================
+function escapeXml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getFullCard(idOrNo) {
+  return db.prepare(`
+    SELECT c.*, m.member_no, m.branch_name,
+           mt.benefits_summary,
+           ct.name AS card_type_name, ct.format AS card_format,
+           t.bg_primary, t.bg_secondary, t.accent_color, t.text_color,
+           t.front_tagline, t.back_terms, t.show_qr, t.show_barcode, t.show_expiry, t.show_benefits
+    FROM membership_cards c
+    JOIN membership_accounts m ON m.id = c.member_id
+    LEFT JOIN membership_tiers mt ON mt.id = m.tier_id
+    LEFT JOIN membership_card_types ct ON ct.id = c.card_type_id
+    LEFT JOIN membership_card_templates t ON t.id = c.template_id
+    WHERE c.id = ? OR c.card_no = ?
+  `).get(idOrNo, idOrNo);
+}
+
+function buildQrRects(token, x0, y0, cell = 4) {
+  const N = 21;
+  const g = Array.from({ length: N }, () => Array(N).fill(false));
+  const finder = (r0, c0) => {
+    for (let r = 0; r < 7; r += 1) {
+      for (let c = 0; c < 7; c += 1) {
+        g[r0 + r][c0 + c] = r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+      }
+    }
+  };
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  let h = 2166136261;
+  const s = String(token || 'hot_token');
+  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  for (let r = 0; r < N; r += 1) {
+    for (let c = 0; c < N; c += 1) {
+      if ((r < 8 && c < 8) || (r < 8 && c >= N - 8) || (r >= N - 8 && c < 8)) continue;
+      if (r === 6 || c === 6) { g[r][c] = (r + c) % 2 === 0; continue; }
+      h ^= r * 31 + c * 17; h = Math.imul(h, 16777619);
+      g[r][c] = ((h >>> 0) & 3) !== 0 && ((h >>> 2) & 1) === 1;
+    }
+  }
+  const rects = [];
+  for (let r = 0; r < N; r += 1) {
+    for (let c = 0; c < N; c += 1) {
+      if (g[r][c]) rects.push(`<rect x="${x0 + c * cell}" y="${y0 + r * cell}" width="${cell}" height="${cell}" fill="#171717"/>`);
+    }
+  }
+  return rects.join('');
+}
+
+function buildBarcodeRects(val, x0, y0, h = 42, fill = '#FFFFFF') {
+  const s = String(val || 'HOT00001001');
+  let x = x0;
+  const out = [];
+  for (let i = 0; i < s.length; i += 1) {
+    const code = s.charCodeAt(i);
+    for (let b = 0; b < 4; b += 1) {
+      const w = ((code >> b) & 1) ? 4 : 2;
+      if (b % 2 === 0) out.push(`<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${fill}"/>`);
+      x += w + 2;
+    }
+  }
+  return out.join('');
+}
+
+function renderCardSvg(card, side = 'front') {
+  const bg1 = card.bg_primary || '#171717';
+  const bg2 = card.bg_secondary || '#3E2F15';
+  const accent = card.accent_color || '#C49A3A';
+  const textCol = card.text_color || '#FFFFFF';
+  const tagline = card.front_tagline || 'ESTABLISHED SINCE 1977';
+  const terms = card.back_terms || 'Non-transferable. Property of House of Tailors (Pvt) Ltd, Sri Lanka. Report lost or stolen cards immediately.';
+  const W = 856;
+  const H = 540;
+
+  if (side === 'back') {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="55%" stop-color="${bg2}"/><stop offset="100%" stop-color="${bg1}"/></linearGradient></defs>
+  <rect width="${W}" height="${H}" rx="28" fill="url(#bg)" stroke="${accent}" stroke-width="5"/>
+  <text x="52" y="76" font-family="Montserrat, Arial, sans-serif" font-size="26" font-weight="800" fill="${accent}" letter-spacing="4">HOUSE OF TAILORS</text>
+  <text x="52" y="106" font-family="Montserrat, Arial, sans-serif" font-size="14" fill="${textCol}" opacity="0.8">No. 195, High-Level Road, Nugegoda, Sri Lanka  |  houseoftailors.lk  |  +94 11 269 1977</text>
+  <line x1="52" y1="128" x2="${W - 52}" y2="128" stroke="${accent}" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="52" y="160" width="184" height="184" rx="14" fill="#FFFFFF"/>
+  ${buildQrRects(card.verification_token, 60, 168, 8)}
+  <text x="144" y="366" font-family="Courier New, monospace" font-size="12" fill="${accent}" text-anchor="middle">OPAQUE VERIFY TOKEN</text>
+  <text x="272" y="190" font-family="Montserrat, Arial, sans-serif" font-size="18" font-weight="800" fill="${accent}" letter-spacing="2">TIER PRIVILEGES — ${escapeXml(String(card.tier_name || '').toUpperCase())}</text>
+  <text x="272" y="224" font-family="Montserrat, Arial, sans-serif" font-size="15" fill="${textCol}" opacity="0.92">${escapeXml(String(card.benefits_summary || 'Member discount, priority fittings & exclusive offers.').slice(0, 72))}</text>
+  <text x="272" y="268" font-family="Montserrat, Arial, sans-serif" font-size="14" font-weight="700" fill="${accent}">TERMS &amp; LOST CARD REPORTING</text>
+  <text x="272" y="294" font-family="Montserrat, Arial, sans-serif" font-size="13" fill="${textCol}" opacity="0.78">${escapeXml(String(terms).slice(0, 78))}</text>
+  <text x="272" y="320" font-family="Montserrat, Arial, sans-serif" font-size="13" fill="${textCol}" opacity="0.78">Support: +94 11 269 1977  •  Branch: ${escapeXml(card.branch_name || 'Nugegoda Flagship')}</text>
+  <line x1="52" y1="398" x2="${W - 52}" y2="398" stroke="${accent}" stroke-opacity="0.4" stroke-dasharray="8 6" stroke-width="2"/>
+  ${buildBarcodeRects(card.barcode_value, 220, 424, 52, textCol)}
+  <text x="${W / 2}" y="502" font-family="Courier New, monospace" font-size="18" fill="${accent}" text-anchor="middle" letter-spacing="6">${escapeXml(card.barcode_value)}</text>
+</svg>`;
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="60%" stop-color="${bg2}"/><stop offset="100%" stop-color="${bg1}"/></linearGradient></defs>
+  <rect width="${W}" height="${H}" rx="28" fill="url(#bg)" stroke="${accent}" stroke-width="5"/>
+  <circle cx="760" cy="60" r="180" fill="none" stroke="${accent}" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="90" cy="490" r="150" fill="none" stroke="${accent}" stroke-opacity="0.16" stroke-width="2"/>
+  <circle cx="88" cy="88" r="34" fill="none" stroke="${accent}" stroke-width="4"/>
+  <text x="88" y="100" font-family="Georgia, serif" font-size="36" font-weight="700" fill="${accent}" text-anchor="middle">H</text>
+  <text x="142" y="84" font-family="Montserrat, Arial, sans-serif" font-size="32" font-weight="800" fill="${accent}" letter-spacing="4">HOUSE OF TAILORS</text>
+  <text x="142" y="112" font-family="Montserrat, Arial, sans-serif" font-size="15" fill="${textCol}" opacity="0.85" letter-spacing="5">${escapeXml(tagline)}</text>
+  <rect x="650" y="54" width="154" height="44" rx="22" fill="${accent}"/>
+  <text x="727" y="83" font-family="Montserrat, Arial, sans-serif" font-size="18" font-weight="800" fill="#171717" text-anchor="middle" letter-spacing="2">${escapeXml(String(card.tier_name || 'GOLD').toUpperCase())}</text>
+  <text x="58" y="246" font-family="Montserrat, Arial, sans-serif" font-size="16" fill="${textCol}" opacity="0.72" letter-spacing="3">${escapeXml(String(card.card_type_name || 'MEMBERSHIP CARD').toUpperCase())}</text>
+  <text x="58" y="302" font-family="Courier New, monospace" font-size="40" font-weight="800" fill="${accent}" letter-spacing="6">${escapeXml(card.member_no)}</text>
+  <text x="58" y="408" font-family="Montserrat, Arial, sans-serif" font-size="14" fill="${textCol}" opacity="0.7" letter-spacing="2">MEMBER NAME</text>
+  <text x="58" y="448" font-family="Montserrat, Arial, sans-serif" font-size="32" font-weight="700" fill="${textCol}">${escapeXml(card.holder_name)}</text>
+  <text x="58" y="484" font-family="Montserrat, Arial, sans-serif" font-size="15" font-weight="700" fill="${card.status === 'Active' ? '#4ADE80' : '#FCA5A5'}">● ${escapeXml(card.status)}</text>
+  <text x="798" y="408" font-family="Montserrat, Arial, sans-serif" font-size="14" fill="${textCol}" opacity="0.7" text-anchor="end" letter-spacing="2">ISSUED / VALID THRU</text>
+  <text x="798" y="444" font-family="Montserrat, Arial, sans-serif" font-size="22" font-weight="700" fill="${accent}" text-anchor="end">${escapeXml(card.issued_date)} → ${escapeXml(card.valid_until)}</text>
+  <text x="798" y="482" font-family="Courier New, monospace" font-size="15" fill="${textCol}" opacity="0.75" text-anchor="end">Card: ${escapeXml(card.card_no)}</text>
+</svg>`;
+}
+
+router.get('/cards/:id/preview/front', (req, res) => {
+  const c = getFullCard(req.params.id);
+  if (!c) return res.status(404).send('Card not found');
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.send(renderCardSvg(c, 'front'));
+});
+
+router.get('/cards/:id/preview/back', (req, res) => {
+  const c = getFullCard(req.params.id);
+  if (!c) return res.status(404).send('Card not found');
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.send(renderCardSvg(c, 'back'));
+});
+
+// Lifecycle convenience endpoints (Suspend / Revoke)
+router.post('/cards/:id/suspend', (req, res) => {
+  const reason = req.body?.reason || 'Suspended by administrator';
+  const c = db.prepare('SELECT * FROM membership_cards WHERE id=?').get(req.params.id);
+  if (!c) return res.status(404).json({ message: 'Card not found.' });
+  db.prepare("UPDATE membership_cards SET status='Suspended' WHERE id=?").run(c.id);
+  db.prepare('INSERT INTO membership_card_versions (id, card_id, event_type, old_status, new_status, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('mcv'), c.id, 'Suspended', c.status, 'Suspended', reason, req.user.fullName || req.user.username);
+  res.json({ ok: true, status: 'Suspended' });
+});
+
+router.post('/cards/:id/revoke', (req, res) => {
+  const reason = req.body?.reason || 'Permanently revoked by administrator';
+  const c = db.prepare('SELECT * FROM membership_cards WHERE id=?').get(req.params.id);
+  if (!c) return res.status(404).json({ message: 'Card not found.' });
+  db.prepare("UPDATE membership_cards SET status='Revoked' WHERE id=?").run(c.id);
+  db.prepare('INSERT INTO membership_card_versions (id, card_id, event_type, old_status, new_status, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('mcv'), c.id, 'Revoked', c.status, 'Revoked', reason, req.user.fullName || req.user.username);
+  res.json({ ok: true, status: 'Revoked' });
+});
+
+router.get('/templates/:id/versions', (req, res) => {
+  res.json({ versions: db.prepare('SELECT * FROM membership_card_template_versions WHERE template_id=? ORDER BY version_no DESC').all(req.params.id) });
+});
+
 router.put('/settings', (req, res) => {
   const b = req.body || {};
   db.prepare(`

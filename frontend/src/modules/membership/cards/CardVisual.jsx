@@ -157,7 +157,7 @@ export default function CardVisual({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${accent}44`, paddingBottom: '0.55rem' }}>
           <div>
             <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', color: accent }}>HOUSE OF TAILORS</div>
-            <div style={{ fontSize: '0.58rem', opacity: 0.78 }}>No. 195, High-Level Road, Nugegoda, Sri Lanka</div>
+            <div style={{ fontSize: '0.56rem', opacity: 0.82 }}>houseoftailors.lk • +94 11 269 1977 • Nugegoda Flagship</div>
           </div>
           <span style={{ fontSize: '0.6rem', fontWeight: 700, color: accent }}>{cardNo}</span>
         </div>
