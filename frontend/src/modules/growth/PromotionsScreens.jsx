@@ -1,44 +1,134 @@
 import { useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, Percent, Plus, Tag, TrendingUp } from 'lucide-react';
+import {
+  BarChart3,
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Eye,
+  FileText,
+  FlaskConical,
+  Gift,
+  History,
+  Layers,
+  Percent,
+  PieChart,
+  Plus,
+  Snowflake,
+  Sparkles,
+  Tag,
+  Ticket,
+  TrendingUp,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import { api, formatLKR } from '../../api/client';
 import { PageHeader, StatusBadge } from '../../components/ui';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
 import '../pos/pos.css';
+import '../membership/membership.css';
 
 const PROMO_NAV = [
-  { label: 'Dashboard', path: '/promotions/dashboard' },
-  { label: 'All Campaigns', path: '/promotions' },
-  { label: 'Create', path: '/promotions/create' },
-  { label: 'Active', path: '/promotions/active' },
-  { label: 'Scheduled', path: '/promotions/scheduled' },
-  { label: 'Drafts', path: '/promotions/drafts' },
-  { label: 'Expired', path: '/promotions/expired' },
-  { label: 'Coupons', path: '/promotions/coupons' },
-  { label: 'Discount Rules', path: '/promotions/discount-rules' },
-  { label: 'Bundles', path: '/promotions/bundles' },
-  { label: 'Seasonal', path: '/promotions/seasonal' },
-  { label: 'Audiences', path: '/promotions/audiences' },
-  { label: 'Calendar', path: '/promotions/calendar' },
-  { label: 'Approvals', path: '/promotions/approvals' },
-  { label: 'A/B Testing', path: '/promotions/experiments' },
-  { label: 'Analytics', path: '/promotions/analytics' },
-  { label: 'History', path: '/promotions/history' },
+  { label: 'Dashboard', path: '/promotions/dashboard', icon: PieChart },
+  { label: 'All Campaigns', path: '/promotions', icon: Tag },
+  { label: 'Create', path: '/promotions/create', icon: Plus },
+  { label: 'Active', path: '/promotions/active', icon: CheckCircle2 },
+  { label: 'Scheduled', path: '/promotions/scheduled', icon: Calendar },
+  { label: 'Drafts', path: '/promotions/drafts', icon: FileText },
+  { label: 'Expired', path: '/promotions/expired', icon: XCircle },
+  { label: 'Coupons', path: '/promotions/coupons', icon: Ticket },
+  { label: 'Rules', path: '/promotions/discount-rules', icon: Percent },
+  { label: 'Bundles', path: '/promotions/bundles', icon: Gift },
+  { label: 'Seasonal', path: '/promotions/seasonal', icon: Snowflake },
+  { label: 'Audiences', path: '/promotions/audiences', icon: Users },
+  { label: 'Calendar', path: '/promotions/calendar', icon: Clock },
+  { label: 'Approvals', path: '/promotions/approvals', icon: ClipboardCheck },
+  { label: 'A/B Testing', path: '/promotions/experiments', icon: FlaskConical },
+  { label: 'Analytics', path: '/promotions/analytics', icon: BarChart3 },
+  { label: 'History', path: '/promotions/history', icon: History },
 ];
 
 export function PromoNav() {
   const { path, navigate } = useRouter();
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {PROMO_NAV.map((it) => (
-          <button key={it.path} type="button" className={`om-nav-tab ${path === it.path ? 'active' : ''}`} onClick={() => navigate(it.path)}>
-            {it.label}
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {PROMO_NAV.map((it) => {
+        const Icon = it.icon;
+        return (
+          <button
+            key={it.path}
+            type="button"
+            className={`mbd-tab ${path === it.path ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate(it.path)}
+          >
+            <Icon size={13} />
+            <span>{it.label}</span>
           </button>
-        ))}
+        );
+      })}
+    </div>
+  );
+}
+
+function PromoStatusDonut({ breakdown = [], total = 0 }) {
+  const R = 48;
+  const C = 2 * Math.PI * R;
+  const denom = total || 1;
+  let offset = 0;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', flex: 1 }}>
+      <svg width="132" height="132" viewBox="0 0 132 132">
+        <circle cx="66" cy="66" r={R} fill="none" stroke="#F1EFE8" strokeWidth="18" />
+        {breakdown.filter((b) => b.count > 0).map((b) => {
+          const frac = b.count / denom;
+          const dash = frac * C;
+          const seg = (
+            <circle
+              key={b.label}
+              cx="66"
+              cy="66"
+              r={R}
+              fill="none"
+              stroke={b.color}
+              strokeWidth="18"
+              strokeDasharray={`${dash} ${C - dash}`}
+              strokeDashoffset={-offset}
+              transform="rotate(-90 66 66)"
+            />
+          );
+          offset += dash;
+          return seg;
+        })}
+        <text x="66" y="63" textAnchor="middle" fontSize="19" fontWeight="800" fill="#171717">{total}</text>
+        <text x="66" y="78" textAnchor="middle" fontSize="9.5" fill="#7D786E">Campaigns</text>
+      </svg>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.78rem', minWidth: 130 }}>
+        {breakdown.map((b) => {
+          const pct = total ? ((b.count / total) * 100).toFixed(0) : '0';
+          return (
+            <div key={b.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 9, height: 9, borderRadius: '50%', background: b.color }} />
+                <strong>{b.label}</strong>
+              </span>
+              <span style={{ color: '#5D5A52', fontWeight: 600 }}>{b.count} ({pct}%)</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
+}
+
+function promoStatusPillClass(status = '') {
+  const s = String(status).toLowerCase();
+  if (s === 'active') return 'active';
+  if (s === 'scheduled') return 'pending';
+  if (s === 'expired') return 'expired';
+  if (s === 'paused') return 'suspended';
+  return 'expired';
 }
 
 export function PromotionsDashboardScreen() {
@@ -46,37 +136,250 @@ export function PromotionsDashboardScreen() {
   const [data, setData] = useState(null);
   useEffect(() => { api.get('/api/growth/promotions/dashboard').then(setData).catch(() => {}); }, []);
   if (!data) return <div className="hot-card">Loading Promotions Dashboard...</div>;
-  const { kpis, campaigns } = data;
-  const cards = [
-    { label: 'Total Campaigns', value: kpis.total, icon: Tag },
-    { label: 'Active Campaigns', value: kpis.active, icon: CheckCircle2 },
-    { label: 'Scheduled', value: kpis.scheduled, icon: Calendar },
-    { label: 'Expired', value: kpis.expired, icon: Tag },
-    { label: 'Discount Value Given', value: formatLKR(kpis.totalDiscountValue), icon: Percent },
-    { label: 'Campaign Sales', value: formatLKR(kpis.campaignSales), icon: TrendingUp },
-    { label: 'Redemptions', value: kpis.redemptions, icon: CheckCircle2 },
+
+  const {
+    kpis,
+    campaigns = [],
+    statusBreakdown = [],
+    byType = [],
+    rules = [],
+    pendingApprovals = [],
+    experiments = [],
+  } = data;
+
+  const maxTypeCount = Math.max(1, ...byType.map((t) => t.count));
+
+  const kpiCards = [
+    { label: 'Total Campaigns', value: kpis.total, sub: 'All registered', icon: Tag, cls: 'gold', path: '/promotions' },
+    { label: 'Active Campaigns', value: kpis.active, sub: 'Live in POS', icon: CheckCircle2, cls: 'green', path: '/promotions/active' },
+    { label: 'Scheduled', value: kpis.scheduled, sub: 'Upcoming offers', icon: Calendar, cls: 'amber', path: '/promotions/scheduled' },
+    { label: 'Expired', value: kpis.expired, sub: 'Past validity', icon: XCircle, cls: 'red', path: '/promotions/expired' },
+    { label: 'Discount Given', value: formatLKR(kpis.totalDiscountValue), sub: 'Realized total', icon: Percent, cls: 'purple', path: '/promotions/analytics' },
+    { label: 'Campaign Sales', value: formatLKR(kpis.campaignSales), sub: 'Attributed sales', icon: TrendingUp, cls: 'gold', path: '/promotions/analytics' },
+    { label: 'Redemptions', value: kpis.redemptions, sub: 'Total uses', icon: Ticket, cls: 'green', path: '/promotions/history' },
   ];
+
   return (
     <div>
-      <PromoNav />
-      <PageHeader title="Promotion Campaign Dashboard" subtitle="Manage seasonal campaigns, bundle offers & automated POS promotions" actions={<button type="button" className="btn-gold" onClick={() => navigate('/promotions/create')}><Plus size={14} /> Create Campaign</button>} />
-      <div className="om-kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', marginBottom: '1rem' }}>
-        {cards.map((c) => { const Icon = c.icon; return <div key={c.label} className="om-kpi-card"><div className="om-kpi-icon"><Icon size={17} /></div><div><div className="om-kpi-label">{c.label}</div><div className="om-kpi-value" style={{ fontSize: '1.1rem' }}>{c.value}</div></div></div>; })}
+      {/* Breadcrumb */}
+      <div className="mbm-breadcrumb no-print">
+        <span>House of Tailors</span>
+        <span>›</span>
+        <span>Promotions</span>
+        <span>›</span>
+        <strong>Dashboard</strong>
       </div>
-      <div className="hot-card" style={{ overflowX: 'auto' }}>
-        <table className="hot-table">
-          <thead><tr><th>Code</th><th>Campaign</th><th>Type</th><th>Value</th><th>Min Purchase</th><th>Dates</th><th>Stackable</th><th>Status</th></tr></thead>
-          <tbody>
-            {campaigns.map((c) => (
-              <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/promotions/${c.id}`)}>
-                <td><strong>{c.code}</strong></td><td>{c.name}</td><td>{c.campaign_type}</td>
-                <td>{c.campaign_type.includes('Percentage') || c.campaign_type.includes('Bundle') ? `${c.discount_value}%` : formatLKR(c.discount_value)}</td>
-                <td>{formatLKR(c.min_purchase)}</td><td>{c.start_date} → {c.end_date}</td>
-                <td>{c.is_stackable ? 'Yes' : 'No'}</td><td><StatusBadge status={c.status === 'Active' ? 'Active' : c.status === 'Scheduled' ? 'Scheduled' : 'Cancelled'} /> {c.status}</td>
+
+      {/* Executive Header */}
+      <div className="mbd-header">
+        <div className="mbd-title-wrap">
+          <div className="mbd-crown-badge"><Tag size={22} /></div>
+          <div>
+            <h1 className="mbd-title">Promotion Campaign Dashboard</h1>
+            <div className="mbd-subtitle">Manage seasonal campaigns, bundle offers & automated POS promotions</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn-outline" onClick={() => navigate('/promotions')}>All Campaigns</button>
+          <button type="button" className="btn-gold" onClick={() => navigate('/promotions/create')}><Plus size={14} /> Create Campaign</button>
+        </div>
+      </div>
+
+      <PromoNav />
+
+      {/* 7 Full-Width Luxury KPI Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(168px, 1fr))', gap: '0.68rem', marginBottom: '1rem' }}>
+        {kpiCards.map((c) => {
+          const Icon = c.icon;
+          return (
+            <div key={c.label} className="mbd-kpi" onClick={() => navigate(c.path)}>
+              <div className={`mbd-kpi-icon ${c.cls}`}><Icon size={18} /></div>
+              <div style={{ minWidth: 0 }}>
+                <div className="mbd-kpi-label">{c.label}</div>
+                <div className="mbd-kpi-value" style={String(c.value).startsWith('LKR') ? { fontSize: '1.02rem' } : undefined}>{c.value}</div>
+                <div className="mbd-kpi-meta">{c.sub}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Middle 3-Column Analytics Row */}
+      <div className="mbd-mid-grid">
+        <div className="mbd-panel">
+          <div className="mbd-panel-head">
+            <h3>Campaign Status</h3>
+            <span style={{ fontSize: '0.72rem', color: '#6B6A65', background: '#F6F3EC', padding: '0.2rem 0.55rem', borderRadius: 6, fontWeight: 600 }}>Live</span>
+          </div>
+          <PromoStatusDonut breakdown={statusBreakdown} total={kpis.total} />
+        </div>
+
+        <div className="mbd-panel">
+          <div className="mbd-panel-head"><h3>Campaigns by Type</h3></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem', justifyContent: 'center', flex: 1 }}>
+            {byType.length === 0 ? (
+              <div style={{ color: '#6B6A65', fontSize: '0.8rem' }}>No campaigns registered.</div>
+            ) : byType.map((t, idx) => {
+              const colors = ['#C49A3A', '#171717', '#5B4616', '#9AA3AE'];
+              const pct = Math.max(12, Math.round((t.count / maxTypeCount) * 100));
+              return (
+                <div key={t.type} style={{ display: 'grid', gridTemplateColumns: '132px 1fr 32px', alignItems: 'center', gap: '0.55rem', fontSize: '0.76rem' }}>
+                  <span style={{ fontWeight: 600, color: '#4E4A42', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.type}</span>
+                  <div style={{ height: 11, borderRadius: 99, background: '#F2EFE6', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', borderRadius: 99, background: colors[idx % colors.length] }} />
+                  </div>
+                  <strong style={{ textAlign: 'right', color: '#171717' }}>{t.count}</strong>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mbd-panel">
+          <div className="mbd-panel-head">
+            <h3>Promotion Engine Summary</h3>
+            <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/promotions/analytics')}>Analytics</button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div style={{ background: '#FAF7EF', border: '1px solid #ECE4CE', borderRadius: 10, padding: '0.55rem 0.65rem', cursor: 'pointer' }} onClick={() => navigate('/promotions/coupons')}>
+              <div style={{ fontSize: '0.67rem', color: '#6B6A65', fontWeight: 700 }}>Active Coupons</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{kpis.activeCoupons}</div>
+            </div>
+            <div style={{ background: '#FAF7EF', border: '1px solid #ECE4CE', borderRadius: 10, padding: '0.55rem 0.65rem', cursor: 'pointer' }} onClick={() => navigate('/promotions/discount-rules')}>
+              <div style={{ fontSize: '0.67rem', color: '#6B6A65', fontWeight: 700 }}>Discount Rules</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{kpis.discountRulesCount}</div>
+            </div>
+            <div style={{ background: '#FAF7EF', border: '1px solid #ECE4CE', borderRadius: 10, padding: '0.55rem 0.65rem', cursor: 'pointer' }} onClick={() => navigate('/promotions/audiences')}>
+              <div style={{ fontSize: '0.67rem', color: '#6B6A65', fontWeight: 700 }}>Target Audiences</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{kpis.audiencesCount}</div>
+            </div>
+            <div style={{ background: '#FEF6E5', border: '1px solid #EFE1B8', borderRadius: 10, padding: '0.55rem 0.65rem', cursor: 'pointer' }} onClick={() => navigate('/promotions/approvals')}>
+              <div style={{ fontSize: '0.67rem', color: '#A16207', fontWeight: 700 }}>Pending Approvals</div>
+              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#A16207' }}>{kpis.pendingApprovalsCount}</div>
+            </div>
+          </div>
+          <div style={{ fontSize: '0.73rem', color: '#6B6A65', marginTop: 'auto', paddingTop: '0.6rem', borderTop: '1px solid #EFECE3', display: 'flex', justifyContent: 'space-between' }}>
+            <span>A/B Experiments: <strong style={{ color: '#171717' }}>{kpis.experimentsCount}</strong></span>
+            <span style={{ color: '#9B7520', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/promotions/experiments')}>View Tests →</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Campaigns Register Table (fixes duplicate status label bug!) */}
+      <div className="mbd-panel" style={{ marginBottom: '1rem' }}>
+        <div className="mbd-panel-head">
+          <h3>Promotion Campaigns Register</h3>
+          <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/promotions')}>Manage All</button>
+        </div>
+        <div className="mbm-table-wrap">
+          <table className="mbm-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Campaign</th>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Min Purchase</th>
+                <th>Dates</th>
+                <th>Stackable</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>Action</th>
               </tr>
+            </thead>
+            <tbody>
+              {campaigns.map((c) => (
+                <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/promotions/${c.id}`)}>
+                  <td><span className="mbm-code-pill">{c.code}</span></td>
+                  <td>
+                    <div style={{ fontWeight: 700, color: '#171717' }}>{c.name}</div>
+                    <div style={{ fontSize: '0.7rem', color: '#7D786E' }}>{c.target_audience} • {c.applicable_products}</div>
+                  </td>
+                  <td>{c.campaign_type}</td>
+                  <td><strong>{c.campaign_type.includes('Percentage') || c.campaign_type.includes('Bundle') ? `${c.discount_value}%` : formatLKR(c.discount_value)}</strong></td>
+                  <td>{formatLKR(c.min_purchase)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{c.start_date} → {c.end_date}</td>
+                  <td>
+                    <span className={`mbm-status-pill ${c.is_stackable ? 'active' : 'expired'}`}>
+                      <span>{c.is_stackable ? 'Yes' : 'No'}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`mbm-status-pill ${promoStatusPillClass(c.status)}`}>
+                      <span className="mbm-status-dot" />
+                      <span>{c.status}</span>
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                    <button type="button" className="mbm-icon-btn" title="View Campaign" onClick={() => navigate(`/promotions/${c.id}`)}>
+                      <Eye size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Bottom 2-Column Row: Discount Rules | Pending Approvals & A/B Tests */}
+      <div className="mbd-bot-grid">
+        <div className="mbd-panel">
+          <div className="mbd-panel-head">
+            <h3>Active Automated Discount Rules</h3>
+            <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/promotions/discount-rules')}>Manage Rules</button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {rules.length === 0 ? (
+              <div style={{ color: '#6B6A65', fontSize: '0.82rem' }}>No discount rules configured.</div>
+            ) : rules.map((r) => (
+              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', padding: '0.6rem 0.75rem', borderRadius: 10, border: '1px solid #ECE7DA', background: '#FDFBF6' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#171717' }}>{r.name} <span style={{ fontSize: '0.7rem', color: '#9B7520', fontFamily: 'monospace' }}>{r.code}</span></div>
+                  <div style={{ fontSize: '0.72rem', color: '#6B6A65' }}>{r.condition_text} • Min {formatLKR(r.min_purchase)}</div>
+                </div>
+                <span className="badge badge-gold">{r.discount_type === 'Percentage' ? `${r.discount_value}%` : formatLKR(r.discount_value)}</span>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+
+        <div className="mbd-panel">
+          <div className="mbd-panel-head">
+            <h3>Pending Approvals & A/B Tests</h3>
+            <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/promotions/approvals')}>Review Queue</button>
+          </div>
+          {pendingApprovals.map((a) => (
+            <div key={a.id} style={{ padding: '0.62rem 0.75rem', borderRadius: 10, border: '1px solid #EFE1B8', background: '#FEF9EC', marginBottom: '0.55rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: '0.84rem', color: '#171717' }}>{a.campaign_name || a.campaign_code}</strong>
+                <span className="mbm-status-pill suspended"><span className="mbm-status-dot" /><span>Pending Approval</span></span>
+              </div>
+              <div style={{ fontSize: '0.72rem', color: '#6B6A65', marginTop: 2 }}>{a.comments} • By {a.requested_by}</div>
+            </div>
+          ))}
+          {experiments.map((e) => (
+            <div key={e.id} style={{ padding: '0.62rem 0.75rem', borderRadius: 10, border: '1px solid #E6E1D5', background: '#FAF8F3', marginBottom: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: '0.84rem', color: '#171717' }}>{e.name}</strong>
+                <span className="badge badge-gold">{e.winner || 'Running'}</span>
+              </div>
+              <div style={{ fontSize: '0.72rem', color: '#6B6A65', marginTop: 2 }}>
+                Variant A: {e.variant_a_conversions}/{e.variant_a_views} • Variant B: {e.variant_b_conversions}/{e.variant_b_views} ({e.metric})
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Quick Actions Bar */}
+      <div className="mbd-quick-bar">
+        <span className="mbd-quick-label">Quick Actions</span>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/create')}><Plus size={15} color="#C49A3A" /> Create Campaign</button>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/coupons')}><Ticket size={15} color="#C49A3A" /> Coupons & Codes</button>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/discount-rules')}><Percent size={15} color="#C49A3A" /> Discount Rules</button>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/audiences')}><Users size={15} color="#C49A3A" /> Audiences</button>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/approvals')}><ClipboardCheck size={15} color="#C49A3A" /> Approvals</button>
+        <button type="button" className="mbd-quick-btn" onClick={() => navigate('/promotions/analytics')}><BarChart3 size={15} color="#C49A3A" /> Analytics</button>
       </div>
     </div>
   );

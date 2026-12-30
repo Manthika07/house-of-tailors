@@ -162,17 +162,55 @@ seedGrowthModules();
 // =========================================================================
 router.get('/promotions/dashboard', (_req, res) => {
   const all = db.prepare('SELECT * FROM promotion_campaigns ORDER BY created_at DESC').all();
+  const couponsCount = db.prepare("SELECT COUNT(*) AS cnt FROM promotion_coupons WHERE status = 'Active'").get().cnt;
+  const rules = db.prepare('SELECT * FROM promotion_rules ORDER BY priority ASC LIMIT 5').all();
+  const audiencesCount = db.prepare('SELECT COUNT(*) AS cnt FROM promotion_audiences').get().cnt;
+  const pendingApprovals = db.prepare(`
+    SELECT a.*, c.name AS campaign_name, c.code AS campaign_code
+    FROM promotion_approvals a
+    LEFT JOIN promotion_campaigns c ON c.id = a.campaign_id
+    WHERE a.decision = 'Pending'
+    ORDER BY a.created_at DESC
+    LIMIT 4
+  `).all();
+  const experiments = db.prepare('SELECT * FROM promotion_experiments ORDER BY created_at DESC LIMIT 3').all();
+
+  const statusBreakdown = [
+    { label: 'Active', count: all.filter((c) => c.status === 'Active').length, color: '#1F7A2B' },
+    { label: 'Scheduled', count: all.filter((c) => c.status === 'Scheduled').length, color: '#C49A3A' },
+    { label: 'Draft', count: all.filter((c) => c.status === 'Draft').length, color: '#9AA3AE' },
+    { label: 'Expired', count: all.filter((c) => c.status === 'Expired').length, color: '#B42318' },
+  ];
+
+  const typeMap = {};
+  for (const c of all) {
+    const k = c.campaign_type || 'Other';
+    typeMap[k] = (typeMap[k] || 0) + 1;
+  }
+  const byType = Object.entries(typeMap).map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
+
   res.json({
     kpis: {
       total: all.length,
       active: all.filter((c) => c.status === 'Active').length,
       scheduled: all.filter((c) => c.status === 'Scheduled').length,
+      draft: all.filter((c) => c.status === 'Draft').length,
       expired: all.filter((c) => c.status === 'Expired').length,
       totalDiscountValue: r2(all.reduce((s, c) => s + Number(c.total_discount_given || 0), 0)),
       campaignSales: r2(all.reduce((s, c) => s + Number(c.campaign_sales || 0), 0)),
       redemptions: all.reduce((s, c) => s + Number(c.redemption_count || 0), 0),
+      activeCoupons: couponsCount,
+      discountRulesCount: rules.length,
+      audiencesCount,
+      pendingApprovalsCount: pendingApprovals.length,
+      experimentsCount: experiments.length,
     },
     campaigns: all,
+    statusBreakdown,
+    byType,
+    rules,
+    pendingApprovals,
+    experiments,
   });
 });
 
