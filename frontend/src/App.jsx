@@ -142,6 +142,26 @@ import {
   PosPaymentHubScreen,
   PosVouchersScreen,
 } from './modules/pos/PosPaymentAdminScreens';
+import {
+  WarehouseLocationsScreen,
+  WarehouseStockScreen,
+  WarehousesListScreen,
+  WmsDashboardScreen,
+} from './modules/wms/WmsWarehouseScreens';
+import {
+  CreatePurchaseOrderScreen,
+  GrnScreen,
+  PurchaseOrdersScreen as WmsPurchaseOrdersScreen,
+  QuotationsScreen,
+  RequisitionsScreen,
+  SupplierReturnsScreen,
+} from './modules/wms/WmsPurchaseGrnScreens';
+import {
+  BatchesScreen,
+  ReservationsScreen,
+  StockCountsScreen,
+  StockTransfersScreen,
+} from './modules/wms/WmsTransferControlScreens';
 import PaymentDashboardScreen from './modules/payments/PaymentDashboardScreen';
 import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments/PaymentLedgerScreens';
 import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
@@ -367,6 +387,26 @@ function AppRoutes({ user }) {
   if (path === '/materials/locations') return <StockLocationsScreen />;
   if (path === '/materials/reports') return <InventoryReportsScreen />;
   if (path === '/materials/archived') return <ArchivedMaterialsScreen />;
+
+  // Advanced WMS, Purchase Orders, GRN & Inter-Warehouse Transfers
+  if (path === '/inventory' || path === '/inventory/dashboard') return <WmsDashboardScreen />;
+  if (path === '/inventory/warehouses') return <WarehousesListScreen />;
+  if (path === '/inventory/warehouses/locations') return <WarehouseLocationsScreen />;
+  if (path === '/inventory/warehouses/stock') return <WarehouseStockScreen />;
+  if (path === '/inventory/purchases/dashboard' || path === '/inventory/purchases/orders') return <WmsPurchaseOrdersScreen />;
+  if (path === '/inventory/purchases/orders/create') return <CreatePurchaseOrderScreen />;
+  if (path === '/inventory/purchases/pending' || path === '/inventory/purchases/approvals') return <WmsPurchaseOrdersScreen statusFilter="Pending Approval" title="Pending PO Approvals" />;
+  if (path === '/inventory/purchases/partial') return <WmsPurchaseOrdersScreen statusFilter="Partially Received" title="Partially Received POs" />;
+  if (path === '/inventory/purchases/completed') return <WmsPurchaseOrdersScreen statusFilter="Fully Received" title="Completed POs" />;
+  if (path === '/inventory/purchases/requisitions' || path === '/inventory/purchases/requisitions/create') return <RequisitionsScreen />;
+  if (path === '/inventory/purchases/rfq' || path === '/inventory/purchases/quotations' || path === '/inventory/purchases/quotation-comparison') return <QuotationsScreen />;
+  if (path === '/inventory/grn') return <GrnScreen />;
+  if (path === '/inventory/supplier-returns') return <SupplierReturnsScreen />;
+  if (path === '/inventory/transfers' || path === '/inventory/transfers/dashboard' || path === '/inventory/transfers/requests' || path === '/inventory/transfers/history') return <StockTransfersScreen />;
+  if (path === '/inventory/transfers/in-transit' || path === '/inventory/transfers/receiving') return <StockTransfersScreen statusFilter="In Transit" title="Goods In Transit & Receiving" />;
+  if (path === '/inventory/reservations') return <ReservationsScreen />;
+  if (path === '/inventory/batches') return <BatchesScreen />;
+  if (path === '/inventory/stock-counts') return <StockCountsScreen />;
   m = matchPath('/materials/:id/edit', path);
   if (m) return <MaterialFormScreen materialId={m.id} />;
   m = matchPath('/materials/:id', path);

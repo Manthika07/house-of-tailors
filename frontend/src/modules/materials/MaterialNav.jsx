@@ -2,19 +2,20 @@ import { useRouter } from '../../router';
 import '../orders/orders.css';
 
 export const MATERIAL_NAV_ITEMS = [
+  { label: 'WMS Dashboard', path: '/inventory/dashboard' },
   { label: 'Inventory Dashboard', path: '/materials/dashboard' },
   { label: 'All Materials', path: '/materials' },
   { label: 'Add Material', path: '/materials/new' },
   { label: 'Categories', path: '/materials/categories' },
-  { label: 'Stock In (GRN)', path: '/materials/stock-in' },
-  { label: 'Stock Out (Issue)', path: '/materials/stock-out' },
+  { label: 'Warehouses', path: '/inventory/warehouses' },
+  { label: 'Purchase Orders', path: '/inventory/purchases/orders' },
+  { label: 'GRN Receiving', path: '/inventory/grn' },
+  { label: 'Transfers', path: '/inventory/transfers' },
+  { label: 'Stock In', path: '/materials/stock-in' },
+  { label: 'Stock Out', path: '/materials/stock-out' },
   { label: 'Adjustments', path: '/materials/adjustments' },
-  { label: 'Movement History', path: '/materials/history' },
-  { label: 'Low Stock & Reorder', path: '/materials/low-stock' },
-  { label: 'Purchases', path: '/materials/purchases' },
-  { label: 'Locations', path: '/materials/locations' },
+  { label: 'Low Stock', path: '/materials/low-stock' },
   { label: 'Reports', path: '/materials/reports' },
-  { label: 'Archived', path: '/materials/archived' },
 ];
 
 export default function MaterialNav() {

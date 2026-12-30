@@ -82,6 +82,7 @@ export default function LayoutShell({ user, onLogout, children }) {
 
   const activeModule = useMemo(() => {
     if (path === '/' || path.startsWith('/dashboard') || path === '/screens') return '/dashboard';
+    if (path.startsWith('/inventory')) return '/materials';
     const found = SIDEBAR_MODULES.find((m) => m.path && m.path !== '/dashboard' && path.startsWith(m.path));
     return found ? found.path : '/dashboard';
   }, [path]);

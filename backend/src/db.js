@@ -1659,6 +1659,269 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== ADVANCED WMS, PO, GRN & INTER-WAREHOUSE TRANSFERS ====================
+  CREATE TABLE IF NOT EXISTS warehouses (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    branch_name TEXT DEFAULT 'Nugegoda Main',
+    address TEXT,
+    manager_name TEXT DEFAULT 'Sinethyaa K.',
+    capacity_units REAL DEFAULT 10000,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS warehouse_zones (
+    id TEXT PRIMARY KEY,
+    warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    zone_type TEXT DEFAULT 'Fabrics',
+    capacity_units REAL DEFAULT 2500,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS warehouse_locations (
+    id TEXT PRIMARY KEY,
+    warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+    zone_id TEXT REFERENCES warehouse_zones(id) ON DELETE SET NULL,
+    location_code TEXT UNIQUE NOT NULL,
+    rack TEXT,
+    shelf TEXT,
+    bin TEXT,
+    capacity_units REAL DEFAULT 200,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS warehouse_stock (
+    id TEXT PRIMARY KEY,
+    warehouse_id TEXT NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+    material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+    location_code TEXT,
+    physical_qty REAL NOT NULL DEFAULT 0,
+    reserved_qty REAL NOT NULL DEFAULT 0,
+    quarantined_qty REAL NOT NULL DEFAULT 0,
+    damaged_qty REAL NOT NULL DEFAULT 0,
+    in_transit_qty REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(warehouse_id, material_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS purchase_requisitions (
+    id TEXT PRIMARY KEY,
+    req_no TEXT UNIQUE NOT NULL,
+    warehouse_id TEXT REFERENCES warehouses(id),
+    requested_by TEXT DEFAULT 'Kamal Perera',
+    material_id TEXT REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    quantity REAL NOT NULL,
+    unit TEXT DEFAULT 'meters',
+    estimated_cost REAL DEFAULT 0,
+    needed_by TEXT,
+    reason TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_quotations (
+    id TEXT PRIMARY KEY,
+    quote_no TEXT UNIQUE NOT NULL,
+    supplier_id TEXT REFERENCES suppliers(id),
+    supplier_name TEXT NOT NULL,
+    material_id TEXT REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    unit_price REAL NOT NULL,
+    lead_time_days INTEGER DEFAULT 7,
+    valid_until TEXT,
+    status TEXT NOT NULL DEFAULT 'Submitted',
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS wms_purchase_orders (
+    id TEXT PRIMARY KEY,
+    po_no TEXT UNIQUE NOT NULL,
+    supplier_id TEXT REFERENCES suppliers(id),
+    supplier_name TEXT NOT NULL,
+    warehouse_id TEXT REFERENCES warehouses(id),
+    warehouse_name TEXT,
+    order_date TEXT NOT NULL,
+    expected_delivery TEXT,
+    payment_terms TEXT DEFAULT 'Net 30',
+    currency TEXT DEFAULT 'LKR',
+    subtotal REAL NOT NULL DEFAULT 0,
+    discount REAL NOT NULL DEFAULT 0,
+    tax REAL NOT NULL DEFAULT 0,
+    transport_charge REAL NOT NULL DEFAULT 0,
+    grand_total REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Draft',
+    approved_by TEXT,
+    notes TEXT,
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS wms_purchase_order_items (
+    id TEXT PRIMARY KEY,
+    po_id TEXT NOT NULL REFERENCES wms_purchase_orders(id) ON DELETE CASCADE,
+    material_id TEXT REFERENCES materials(id),
+    material_code TEXT,
+    material_name TEXT NOT NULL,
+    unit TEXT DEFAULT 'meters',
+    ordered_qty REAL NOT NULL,
+    received_qty REAL NOT NULL DEFAULT 0,
+    unit_price REAL NOT NULL,
+    line_total REAL NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS goods_received_notes (
+    id TEXT PRIMARY KEY,
+    grn_no TEXT UNIQUE NOT NULL,
+    po_id TEXT REFERENCES wms_purchase_orders(id),
+    po_no TEXT,
+    supplier_name TEXT,
+    warehouse_id TEXT REFERENCES warehouses(id),
+    received_date TEXT NOT NULL,
+    delivery_note_ref TEXT,
+    qc_status TEXT NOT NULL DEFAULT 'Passed',
+    status TEXT NOT NULL DEFAULT 'Posted',
+    notes TEXT,
+    received_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS goods_received_items (
+    id TEXT PRIMARY KEY,
+    grn_id TEXT NOT NULL REFERENCES goods_received_notes(id) ON DELETE CASCADE,
+    po_item_id TEXT,
+    material_id TEXT REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    ordered_qty REAL DEFAULT 0,
+    received_qty REAL NOT NULL,
+    accepted_qty REAL NOT NULL,
+    rejected_qty REAL NOT NULL DEFAULT 0,
+    quarantined_qty REAL NOT NULL DEFAULT 0,
+    batch_no TEXT,
+    unit_cost REAL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_transfers (
+    id TEXT PRIMARY KEY,
+    transfer_no TEXT UNIQUE NOT NULL,
+    source_warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+    dest_warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+    source_name TEXT,
+    dest_name TEXT,
+    requested_by TEXT DEFAULT 'Sinethyaa K.',
+    approved_by TEXT,
+    transport_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'Requested',
+    notes TEXT,
+    dispatched_at TEXT,
+    received_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_transfer_items (
+    id TEXT PRIMARY KEY,
+    transfer_id TEXT NOT NULL REFERENCES stock_transfers(id) ON DELETE CASCADE,
+    material_id TEXT NOT NULL REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    unit TEXT DEFAULT 'meters',
+    requested_qty REAL NOT NULL,
+    dispatched_qty REAL NOT NULL DEFAULT 0,
+    received_qty REAL NOT NULL DEFAULT 0,
+    damaged_qty REAL NOT NULL DEFAULT 0,
+    discrepancy_note TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_reservations (
+    id TEXT PRIMARY KEY,
+    reservation_no TEXT UNIQUE NOT NULL,
+    material_id TEXT NOT NULL REFERENCES materials(id),
+    warehouse_id TEXT REFERENCES warehouses(id),
+    order_no TEXT,
+    reserved_qty REAL NOT NULL,
+    consumed_qty REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    reserved_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS material_consumption (
+    id TEXT PRIMARY KEY,
+    order_no TEXT,
+    material_id TEXT NOT NULL REFERENCES materials(id),
+    estimated_qty REAL DEFAULT 0,
+    actual_qty REAL NOT NULL,
+    returned_qty REAL DEFAULT 0,
+    variance_qty REAL DEFAULT 0,
+    recorded_by TEXT DEFAULT 'Kamal Perera',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_batches (
+    id TEXT PRIMARY KEY,
+    batch_no TEXT UNIQUE NOT NULL,
+    material_id TEXT NOT NULL REFERENCES materials(id),
+    warehouse_id TEXT REFERENCES warehouses(id),
+    shade_lot TEXT,
+    initial_qty REAL NOT NULL,
+    remaining_qty REAL NOT NULL,
+    unit TEXT DEFAULT 'meters',
+    received_date TEXT,
+    expiry_date TEXT,
+    quality_grade TEXT DEFAULT 'Grade A',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_counts (
+    id TEXT PRIMARY KEY,
+    count_no TEXT UNIQUE NOT NULL,
+    warehouse_id TEXT REFERENCES warehouses(id),
+    count_type TEXT DEFAULT 'Physical Count',
+    status TEXT NOT NULL DEFAULT 'Draft',
+    counted_by TEXT DEFAULT 'Sinethyaa K.',
+    approved_by TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_count_items (
+    id TEXT PRIMARY KEY,
+    count_id TEXT NOT NULL REFERENCES stock_counts(id) ON DELETE CASCADE,
+    material_id TEXT NOT NULL REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    system_qty REAL NOT NULL,
+    counted_qty REAL NOT NULL,
+    variance_qty REAL NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS supplier_returns (
+    id TEXT PRIMARY KEY,
+    return_no TEXT UNIQUE NOT NULL,
+    grn_no TEXT,
+    supplier_name TEXT NOT NULL,
+    material_id TEXT REFERENCES materials(id),
+    material_name TEXT NOT NULL,
+    qty REAL NOT NULL,
+    reason TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS wms_settings (
+    id TEXT PRIMARY KEY,
+    po_prefix TEXT DEFAULT 'PO-2026-',
+    grn_prefix TEXT DEFAULT 'GRN-2026-',
+    transfer_prefix TEXT DEFAULT 'TRF-2026-',
+    count_prefix TEXT DEFAULT 'STK-',
+    costing_method TEXT DEFAULT 'Weighted Average',
+    po_approval_threshold REAL DEFAULT 50000,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -2256,6 +2519,12 @@ const safeAlters = [
   "ALTER TABLE payments ADD COLUMN arrangement_type TEXT DEFAULT 'Full'",
   "ALTER TABLE payments ADD COLUMN transaction_ref TEXT",
   "ALTER TABLE customer_advances ADD COLUMN advance_category TEXT DEFAULT 'Order Booking Advance'",
+  "ALTER TABLE materials ADD COLUMN reserved_qty REAL DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN quarantined_qty REAL DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN damaged_qty REAL DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN in_transit_qty REAL DEFAULT 0",
+  "ALTER TABLE materials ADD COLUMN warehouse_id TEXT",
+  "ALTER TABLE materials ADD COLUMN location_code TEXT",
 ];
 for (const sql of safeAlters) {
   try {
