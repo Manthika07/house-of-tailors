@@ -1,20 +1,35 @@
+import {
+  Archive,
+  Award,
+  CreditCard,
+  FileText,
+  History,
+  Layers,
+  LayoutDashboard,
+  PackageCheck,
+  Plus,
+  ShoppingCart,
+  Store,
+  Tag,
+} from 'lucide-react';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
 import '../pos/pos.css';
+import '../membership/membership.css';
 
 export const SUPPLIER_NAV_ITEMS = [
-  { label: 'Dashboard', path: '/suppliers/dashboard' },
-  { label: 'All Suppliers', path: '/suppliers' },
-  { label: 'Add Supplier', path: '/suppliers/create' },
-  { label: 'Categories', path: '/suppliers/categories' },
-  { label: 'Materials', path: '/suppliers/materials' },
-  { label: 'Purchase Orders', path: '/suppliers/purchase-orders' },
-  { label: 'Goods Received', path: '/suppliers/goods-received' },
-  { label: 'Invoices', path: '/suppliers/invoices' },
-  { label: 'Payments', path: '/suppliers/payments' },
-  { label: 'Performance', path: '/suppliers/performance' },
-  { label: 'History', path: '/suppliers/history' },
-  { label: 'Archived', path: '/suppliers/archived' },
+  { label: 'Dashboard', path: '/suppliers/dashboard', icon: LayoutDashboard },
+  { label: 'All Suppliers', path: '/suppliers', icon: Store },
+  { label: 'Add Supplier', path: '/suppliers/create', icon: Plus },
+  { label: 'Categories', path: '/suppliers/categories', icon: Tag },
+  { label: 'Materials', path: '/suppliers/materials', icon: Layers },
+  { label: 'Purchase Orders', path: '/suppliers/purchase-orders', icon: ShoppingCart },
+  { label: 'Goods Received', path: '/suppliers/goods-received', icon: PackageCheck },
+  { label: 'Invoices', path: '/suppliers/invoices', icon: FileText },
+  { label: 'Payments', path: '/suppliers/payments', icon: CreditCard },
+  { label: 'Performance', path: '/suppliers/performance', icon: Award },
+  { label: 'History', path: '/suppliers/history', icon: History },
+  { label: 'Archived', path: '/suppliers/archived', icon: Archive },
 ];
 
 export default function SupplierNav() {
@@ -27,19 +42,22 @@ export default function SupplierNav() {
   };
 
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {SUPPLIER_NAV_ITEMS.map((item) => (
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {SUPPLIER_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
           <button
             key={item.path}
             type="button"
-            className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`}
+            className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
             onClick={() => navigate(item.path)}
           >
-            {item.label}
+            <Icon size={13} />
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
