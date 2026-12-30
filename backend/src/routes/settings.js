@@ -125,7 +125,8 @@ router.get('/dashboard', (_req, res) => {
   const rolesCount = db.prepare('SELECT COUNT(*) AS cnt FROM rbac_roles').get().cnt;
   const branches = db.prepare('SELECT * FROM branches').all();
   const lastBackup = db.prepare('SELECT * FROM system_backups ORDER BY created_at DESC LIMIT 1').get() || null;
-  const recentLogs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 10').all();
+  const recentLogs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 8').all();
+  const recentLogins = db.prepare("SELECT COUNT(*) AS cnt FROM audit_logs WHERE lower(action) LIKE '%login%' AND created_at >= datetime('now', '-1 day')").get().cnt;
   const settings = getSettingsMap();
 
   res.json({
@@ -136,9 +137,12 @@ router.get('/dashboard', (_req, res) => {
       totalRoles: rolesCount,
       totalBranches: branches.length,
       activeBranches: branches.filter((b) => (b.status || 'Active') === 'Active').length,
-      recentLogins: recentLogs.filter((l) => /login/i.test(l.action)).length,
-      lastBackupStatus: lastBackup ? lastBackup.integrity_status : 'No Backup Yet',
+      recentLogins,
+      lastBackupStatus: lastBackup ? lastBackup.integrity_status : 'None Yet',
       lastBackupDate: lastBackup ? lastBackup.created_at : null,
+      maintenanceMode: settings.maintenance_mode === 'true',
+      uptimeSeconds: Math.round(process.uptime()),
+      appVersion: settings.app_version || '2.0.0',
     },
     settings,
     branches,
