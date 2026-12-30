@@ -1,78 +1,446 @@
-import { useEffect, useState } from 'react';
-import { Archive, Edit3, Lock, Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  Archive,
+  Briefcase,
+  Building2,
+  Calendar,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Edit3,
+  Eye,
+  Filter,
+  Hourglass,
+  Lock,
+  MoreVertical,
+  Phone,
+  Plus,
+  Printer,
+  RotateCcw,
+  Scissors,
+  Search,
+  Truck,
+  UserCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { api, exportCSV, formatLKR } from '../../api/client';
 import { PageHeader, StatusBadge } from '../../components/ui';
 import { useRouter } from '../../router';
 import EmployeeNav from './EmployeeNav';
 
+function getInitials(name = '') {
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'E';
+}
+
+function deptIcon(dept = '') {
+  const d = String(dept).toLowerCase();
+  if (d.includes('tailor')) return Scissors;
+  if (d.includes('prod')) return Briefcase;
+  if (d.includes('fin')) return Wallet;
+  if (d.includes('deliv')) return Truck;
+  return Building2;
+}
+
+function attPillCls(att = '') {
+  const a = String(att).toLowerCase();
+  if (a === 'present') return 'active';
+  if (a === 'late') return 'suspended';
+  if (a.includes('leave')) return 'pending';
+  if (a === 'absent') return 'cancelled';
+  return 'pending';
+}
+
+function EmployeeAttendanceDonut({ overview = [], total = 0 }) {
+  const colors = { Present: '#1F7A2B', Late: '#D97706', 'On Leave': '#1D4ED8', 'Absent / Unmarked': '#9AA3AE' };
+  const R = 48;
+  const C = 2 * Math.PI * R;
+  const denom = total || 1;
+  const presentRow = overview.find((o) => o.label === 'Present');
+  const lateRow = overview.find((o) => o.label === 'Late');
+  const pctPresent = total ? (((presentRow?.count || 0) + (lateRow?.count || 0)) / total * 100).toFixed(1) : '0.0';
+  let offset = 0;
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center', flex: 1 }}>
+      <svg width="134" height="134" viewBox="0 0 134 134">
+        <circle cx="67" cy="67" r={R} fill="none" stroke="#F1EFE8" strokeWidth="18" />
+        {overview.filter((o) => o.count > 0).map((b) => {
+          const frac = b.count / denom;
+          const dash = frac * C;
+          const seg = (
+            <circle
+              key={b.label}
+              cx="67"
+              cy="67"
+              r={R}
+              fill="none"
+              stroke={colors[b.label] || '#C49A3A'}
+              strokeWidth="18"
+              strokeDasharray={`${dash} ${C - dash}`}
+              strokeDashoffset={-offset}
+              transform="rotate(-90 67 67)"
+            />
+          );
+          offset += dash;
+          return seg;
+        })}
+        <text x="67" y="64" textAnchor="middle" fontSize="15.5" fontWeight="800" fill="#171717">{pctPresent}%</text>
+        <text x="67" y="79" textAnchor="middle" fontSize="9" fill="#7D786E">Present</text>
+      </svg>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.77rem', minWidth: 150 }}>
+        {overview.map((b) => {
+          const pct = total ? ((b.count / total) * 100).toFixed(1) : '0.0';
+          return (
+            <div key={b.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ width: 9, height: 9, borderRadius: '50%', background: colors[b.label] || '#C49A3A' }} />
+                <strong>{b.label.replace(' / Unmarked', '')}</strong>
+              </span>
+              <span style={{ color: '#5D5A52', fontWeight: 600 }}>{pct}% ({b.count})</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ---------------- EMPLOYEE LIST ----------------
 export function EmployeeListScreen() {
   const { navigate } = useRouter();
   const [emps, setEmps] = useState([]);
+  const [dash, setDash] = useState(null);
   const [search, setSearch] = useState('');
   const [dept, setDept] = useState('');
   const [status, setStatus] = useState('');
+  const [empType, setEmpType] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(1);
+  const [openMenuId, setOpenMenuId] = useState(null);
 
-  const load = () => api.get('/api/employees-mgmt/employees').then((d) => setEmps(d.employees || [])).catch(() => {});
+  const load = () => {
+    api.get('/api/employees-mgmt/employees').then((d) => setEmps(d.employees || [])).catch(() => {});
+    api.get('/api/employees-mgmt/dashboard').then(setDash).catch(() => {});
+  };
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const close = () => setOpenMenuId(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, []);
 
-  const filtered = emps.filter((e) => {
+  const departments = useMemo(() => [...new Set(emps.map((e) => e.department || 'Tailoring'))], [emps]);
+  const empTypes = useMemo(() => [...new Set(emps.map((e) => e.employment_type || 'Full-Time'))], [emps]);
+
+  const filtered = useMemo(() => emps.filter((e) => {
     if (search.trim() && !`${e.emp_code} ${e.full_name} ${e.role} ${e.phone}`.toLowerCase().includes(search.toLowerCase())) return false;
-    if (dept && e.department !== dept) return false;
+    if (dept && (e.department || 'Tailoring') !== dept) return false;
     if (status && e.status !== status) return false;
+    if (empType && (e.employment_type || 'Full-Time') !== empType) return false;
     return true;
-  });
+  }), [emps, search, dept, status, empType]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const allVisibleSelected = pageRows.length > 0 && pageRows.every((r) => selectedIds.includes(r.id));
+
+  const k = dash?.kpis || {
+    totalEmployees: emps.length,
+    activeEmployees: emps.filter((e) => e.status === 'Active').length,
+    onLeaveToday: 0,
+    presentToday: 0,
+    lateToday: 0,
+    pendingLeaveRequests: 0,
+  };
+  const pct = (n) => (k.totalEmployees > 0 ? `${((n / k.totalEmployees) * 100).toFixed(1)}%` : '0.0%');
+
+  const deptRows = useMemo(() => {
+    const m = {};
+    for (const e of emps) {
+      const d = e.department || 'Tailoring';
+      m[d] = (m[d] || 0) + 1;
+    }
+    return Object.entries(m).map(([department, count]) => ({ department, count })).sort((a, b) => b.count - a.count);
+  }, [emps]);
+  const maxDeptCount = Math.max(1, ...deptRows.map((d) => d.count));
 
   async function archive(e) {
+    setOpenMenuId(null);
     if (!window.confirm(`Archive employee "${e.full_name}"? Historical production & payroll records remain preserved.`)) return;
     await api.post(`/api/employees-mgmt/employees/${e.id}/archive`, { reason: 'Archived via Employee List' });
     load();
   }
 
+  function resetFilters() {
+    setSearch(''); setDept(''); setStatus(''); setEmpType(''); setPage(1);
+  }
+
+  const kpiCards = [
+    { label: 'Total Employees', value: k.totalEmployees, sub: 'Staff master', icon: Users, cls: 'gold', tint: 'tint-cream' },
+    { label: 'Active Employees', value: k.activeEmployees, sub: `(${pct(k.activeEmployees)})`, icon: UserCheck, cls: 'green', tint: 'tint-green' },
+    { label: 'On Leave', value: k.onLeaveToday, sub: `(${pct(k.onLeaveToday)})`, icon: Clock, cls: 'amber', tint: 'tint-yellow' },
+    { label: 'Present Today', value: k.presentToday, sub: `(${pct(k.presentToday)})`, icon: CalendarCheck, cls: 'green', tint: 'tint-green' },
+    { label: 'Late Today', value: k.lateToday, sub: `(${pct(k.lateToday)})`, icon: Clock, cls: 'red', tint: 'tint-red' },
+    { label: 'Pending Leave', value: k.pendingLeaveRequests, sub: 'Awaiting review', icon: Hourglass, cls: 'bronze', tint: 'tint-warm' },
+    { label: 'Departments', value: departments.length, sub: 'Active units', icon: Briefcase, cls: 'gold', tint: 'tint-sand' },
+  ];
+
+  const attendanceOverview = dash?.charts?.attendanceOverview || [];
+  const attTotal = attendanceOverview.reduce((s, o) => s + Number(o.count || 0), 0);
+  const recentActivities = dash?.recentActivities || [];
+
   return (
     <div>
-      <EmployeeNav />
-      <PageHeader
-        title="Employee List"
-        subtitle="Central staff master shared across Production, Orders, Alterations, Delivery, POS & Payments"
-        actions={
-          <>
-            <button type="button" className="btn-outline" onClick={() => exportCSV('hot-employees.csv', filtered)}>Export CSV</button>
-            <button type="button" className="btn-gold" onClick={() => navigate('/employees/create')}><Plus size={14} /> Add Employee</button>
-          </>
-        }
-      />
-
-      <div className="hot-card" style={{ marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'end' }}>
-        <div className="hot-field" style={{ flex: '1 1 240px' }}><label>Search</label><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ID, name, role, phone..." /></div>
-        <div className="hot-field" style={{ width: 170 }}><label>Department</label><select value={dept} onChange={(e) => setDept(e.target.value)}><option value="">All</option><option>Tailoring</option><option>Production</option><option>Sales</option><option>Finance</option><option>Delivery</option><option>Administration</option><option>Inventory</option></select></div>
-        <div className="hot-field" style={{ width: 140 }}><label>Status</label><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option>Active</option><option>Inactive</option></select></div>
+      {/* Breadcrumb */}
+      <div className="mbm-breadcrumb no-print">
+        <span>House of Tailors</span>
+        <span>›</span>
+        <span style={{ cursor: 'pointer' }} onClick={() => navigate('/employees/dashboard')}>Employees</span>
+        <span>›</span>
+        <strong>Employee List</strong>
       </div>
 
-      <div className="hot-card" style={{ overflowX: 'auto' }}>
-        <table className="hot-table">
-          <thead><tr><th>ID</th><th>Employee Name</th><th>Job Role</th><th>Department</th><th>Contact</th><th>Join Date</th><th>Type</th><th>Today</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            {filtered.map((e) => (
-              <tr key={e.id}>
-                <td><strong>{e.emp_code}</strong></td>
-                <td><button type="button" className="om-link" style={{ background: 'none', border: 0, cursor: 'pointer', padding: 0 }} onClick={() => navigate(`/employees/${e.id}`)}>{e.full_name}</button></td>
-                <td>{e.role}</td>
-                <td>{e.department || 'Tailoring'}</td>
-                <td>{e.phone}</td>
-                <td>{e.joined_date}</td>
-                <td>{e.employment_type || 'Full-Time'}</td>
-                <td><StatusBadge status={e.today_attendance || 'Pending'} /></td>
-                <td><StatusBadge status={e.status} /></td>
-                <td style={{ display: 'flex', gap: 4 }}>
-                  <button type="button" className="btn-outline btn-sm" onClick={() => navigate(`/employees/${e.id}`)}>View</button>
-                  <button type="button" className="btn-outline btn-sm" onClick={() => navigate(`/employees/${e.id}/edit`)}><Edit3 size={12} /></button>
-                  <button type="button" className="btn-outline btn-sm" onClick={() => archive(e)}><Archive size={12} /></button>
-                </td>
-              </tr>
+      {/* Horizontal Nav */}
+      <EmployeeNav />
+
+      {/* Header */}
+      <div className="mbd-header">
+        <div>
+          <h1 className="mbd-title">Employee List</h1>
+          <div className="mbd-subtitle">Central staff master shared across Production, Orders, Alterations, Delivery, POS & Payments</div>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }} className="no-print">
+          <button type="button" className="btn-outline" onClick={() => exportCSV('hot-employees.csv', filtered)}><Download size={14} /> Export CSV</button>
+          <button type="button" className="btn-outline" onClick={() => window.print()}><Printer size={14} /> Print / PDF</button>
+          <button type="button" className="btn-gold" onClick={() => navigate('/employees/create')}><Plus size={14} /> Add Employee</button>
+        </div>
+      </div>
+
+      {/* 7 Full-Width Tinted KPI Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(156px, 1fr))', gap: '0.62rem', marginBottom: '0.95rem' }}>
+        {kpiCards.map((c) => {
+          const Icon = c.icon;
+          return (
+            <div key={c.label} className={`mbm-kpi ${c.tint}`} style={{ cursor: 'default' }}>
+              <div className={`mbm-kpi-icon ${c.cls}`}><Icon size={17} /></div>
+              <div style={{ minWidth: 0 }}>
+                <div className="mbm-kpi-label">{c.label}</div>
+                <div className="mbm-kpi-value">{c.value}</div>
+                <div className="mbm-kpi-sub">{c.sub}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Middle 3-Column Analytics Row */}
+      <div className="mbd-mid-grid">
+        <div className="mbd-panel">
+          <div className="mbd-panel-head"><h3>Employee Attendance (Today)</h3></div>
+          <EmployeeAttendanceDonut overview={attendanceOverview} total={attTotal} />
+        </div>
+
+        <div className="mbd-panel">
+          <div className="mbd-panel-head"><h3>Employees by Department</h3></div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.58rem', justifyContent: 'center', flex: 1 }}>
+            {deptRows.map((d, idx) => {
+              const DIcon = deptIcon(d.department);
+              const barPct = Math.max(12, Math.round((d.count / maxDeptCount) * 100));
+              const fills = ['#C49A3A', '#D9AC3E', '#DFC278', '#E7D39C', '#EFE1BA', '#F3EAD0'];
+              return (
+                <div key={d.department} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 28px', alignItems: 'center', gap: '0.5rem', fontSize: '0.76rem' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#3E3B34', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <DIcon size={13} color="#9B7520" />
+                    <span>{d.department}</span>
+                  </span>
+                  <div style={{ height: 10, borderRadius: 99, background: '#F2EFE6', overflow: 'hidden' }}>
+                    <div style={{ width: `${barPct}%`, height: '100%', borderRadius: 99, background: fills[idx % fills.length] }} />
+                  </div>
+                  <strong style={{ textAlign: 'right', color: '#171717' }}>{d.count}</strong>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mbd-panel">
+          <div className="mbd-panel-head">
+            <h3>Recent Activities</h3>
+            <button type="button" style={{ background: 'none', border: 0, color: '#9B7520', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/employees/dashboard')}>View All</button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            {recentActivities.length === 0 ? (
+              <div style={{ padding: '1rem', color: '#6B6A65', fontSize: '0.8rem' }}>No recent employee activities recorded.</div>
+            ) : recentActivities.slice(0, 4).map((a) => (
+              <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.48rem 0.6rem', borderRadius: 10, border: '1px solid #F0ECE1', background: '#FDFBF6' }}>
+                <div className="mbd-kpi-icon gold" style={{ width: 30, height: 30, borderRadius: 8 }}><Activity size={14} /></div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '0.77rem', fontWeight: 700, color: '#171717', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {a.action}{a.employee_name ? ` — ${a.employee_name}` : ''}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: '#7D786E' }}>{a.actor || 'System'} • {String(a.created_at).replace('T', ' ').slice(0, 16)}</div>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="mbm-filter-card no-print">
+        <div className="mbm-filter-row">
+          <div className="mbm-search-box">
+            <Search size={15} />
+            <input className="mbm-search-input" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search ID, name, role, phone..." />
+          </div>
+          <select className="mbm-filter-select" value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }}>
+            <option value="">Department: All Departments</option>
+            {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+          <select className="mbm-filter-select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            <option value="">Status: All Status</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+          <select className="mbm-filter-select" value={empType} onChange={(e) => { setEmpType(e.target.value); setPage(1); }}>
+            <option value="">Type: All Types</option>
+            {empTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <button type="button" className="btn-gold btn-sm" onClick={load}><Filter size={13} /> Refresh</button>
+          <button type="button" className="mbm-more-btn" onClick={resetFilters}><RotateCcw size={13} /> Reset</button>
+        </div>
+      </div>
+
+      {/* Luxury Data Table */}
+      <div className="mbm-table-card">
+        <div className="mbm-table-wrap">
+          <table className="mbm-table">
+            <thead>
+              <tr>
+                <th style={{ width: 34 }} className="no-print">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={() => setSelectedIds(allVisibleSelected ? [] : pageRows.map((r) => r.id))}
+                    style={{ width: 15, height: 15, accentColor: '#C49A3A', cursor: 'pointer' }}
+                  />
+                </th>
+                <th>ID</th>
+                <th>Employee</th>
+                <th>Job Role</th>
+                <th>Department</th>
+                <th>Contact</th>
+                <th>Join Date</th>
+                <th>Type</th>
+                <th>Today</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }} className="no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.length === 0 ? (
+                <tr><td colSpan={11} style={{ textAlign: 'center', color: '#6B6A65', padding: '2rem' }}>No employees matching your current filters.</td></tr>
+              ) : pageRows.map((e) => {
+                const att = e.today_attendance || 'Pending';
+                return (
+                  <tr key={e.id} className={selectedIds.includes(e.id) ? 'selected' : ''}>
+                    <td className="no-print">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(e.id)}
+                        onChange={() => setSelectedIds((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id]))}
+                        style={{ width: 15, height: 15, accentColor: '#C49A3A', cursor: 'pointer' }}
+                      />
+                    </td>
+                    <td>
+                      <button type="button" className="mbm-code-pill" style={{ cursor: 'pointer' }} onClick={() => navigate(`/employees/${e.id}`)}>
+                        {e.emp_code}
+                      </button>
+                    </td>
+                    <td>
+                      <div className="mbm-member-cell" style={{ cursor: 'pointer', minWidth: 165 }} onClick={() => navigate(`/employees/${e.id}`)}>
+                        <span className="mbm-avatar" style={{ width: 32, height: 32, fontSize: '0.72rem' }}>{getInitials(e.full_name)}</span>
+                        <span className="mbm-member-name">{e.full_name}</span>
+                      </div>
+                    </td>
+                    <td>{e.role}</td>
+                    <td>{e.department || 'Tailoring'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#4E4A42', fontSize: '0.76rem' }}>
+                        <Phone size={12} color="#9B7520" /> {e.phone || '—'}
+                      </span>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.76rem' }}>
+                        <Calendar size={12} color="#7D786E" /> {e.joined_date || '—'}
+                      </span>
+                    </td>
+                    <td>
+                      <span style={{ padding: '0.18rem 0.5rem', borderRadius: 6, background: '#F4F1E9', color: '#4E4A42', fontSize: '0.71rem', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                        {e.employment_type || 'Full-Time'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`mbm-status-pill ${attPillCls(att)}`}>
+                        <span className="mbm-status-dot" />
+                        <span>{att}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`mbm-status-pill ${e.status === 'Active' ? 'active' : 'expired'}`}>
+                        <span className="mbm-status-dot" />
+                        <span>{e.status}</span>
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }} className="no-print">
+                      <div className="mbm-actions" onClick={(ev) => ev.stopPropagation()}>
+                        <button type="button" className="mbm-icon-btn" title="View Employee" onClick={() => navigate(`/employees/${e.id}`)}><Eye size={14} /></button>
+                        <button type="button" className="mbm-icon-btn" title="Edit Employee" onClick={() => navigate(`/employees/${e.id}/edit`)}><Edit3 size={13} /></button>
+                        <button type="button" className="mbm-icon-btn" title="More Actions" onClick={() => setOpenMenuId((cur) => (cur === e.id ? null : e.id))}><MoreVertical size={14} /></button>
+                        {openMenuId === e.id && (
+                          <div className="mbm-popover">
+                            <button type="button" onClick={() => navigate(`/employees/${e.id}`)}><Eye size={13} /> View Profile</button>
+                            <button type="button" onClick={() => navigate(`/employees/${e.id}/edit`)}><Edit3 size={13} /> Edit Employee</button>
+                            <button type="button" onClick={() => archive(e)} style={{ color: '#B42318' }}><Archive size={13} /> Archive Employee</button>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="mbm-footer no-print">
+          <div>
+            Showing <strong>{filtered.length === 0 ? 0 : (safePage - 1) * pageSize + 1}</strong> – <strong>{Math.min(safePage * pageSize, filtered.length)}</strong> of <strong>{filtered.length}</strong> employee{filtered.length === 1 ? '' : 's'}
+          </div>
+          <div className="mbm-pager">
+            <span>Rows per page:</span>
+            <select className="mbm-filter-select" style={{ height: 30, fontSize: '0.74rem' }} value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+            <button type="button" className="mbm-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}><ChevronLeft size={14} /></button>
+            <button type="button" className="mbm-page-btn active">{safePage}</button>
+            <button type="button" className="mbm-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}><ChevronRight size={14} /></button>
+          </div>
+        </div>
       </div>
     </div>
   );
