@@ -162,6 +162,18 @@ import {
   StockCountsScreen,
   StockTransfersScreen,
 } from './modules/wms/WmsTransferControlScreens';
+import {
+  SmartAgeingScreen,
+  SmartAlertsScreen,
+  SmartConfigScreen,
+  SmartDiscrepanciesScreen,
+  SmartForecastingScreen,
+  SmartReorderScreen,
+  SmartRequirementsScreen,
+  SmartStockCheckScreen,
+  SmartStockDashboardScreen,
+  SmartWarehouseAvailabilityScreen,
+} from './modules/wms/SmartStockScreens';
 import PaymentDashboardScreen from './modules/payments/PaymentDashboardScreen';
 import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments/PaymentLedgerScreens';
 import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
@@ -407,6 +419,18 @@ function AppRoutes({ user }) {
   if (path === '/inventory/reservations') return <ReservationsScreen />;
   if (path === '/inventory/batches') return <BatchesScreen />;
   if (path === '/inventory/stock-counts') return <StockCountsScreen />;
+
+  // Smart Stock Checking & Inventory Intelligence (19 Routes)
+  if (path === '/inventory/smart-stock' || path === '/inventory/smart-stock/dashboard' || path === '/inventory/smart-stock/reports') return <SmartStockDashboardScreen />;
+  if (path === '/inventory/smart-stock/check' || path === '/inventory/smart-stock/availability' || path === '/inventory/smart-stock/reservations') return <SmartStockCheckScreen />;
+  if (path === '/inventory/smart-stock/requirements' || path === '/inventory/smart-stock/production-check') return <SmartRequirementsScreen />;
+  if (path === '/inventory/smart-stock/reorder' || path === '/inventory/smart-stock/shortages' || path === '/inventory/smart-stock/replenishment') return <SmartReorderScreen />;
+  if (path === '/inventory/smart-stock/forecasting' || path === '/inventory/smart-stock/consumption') return <SmartForecastingScreen />;
+  if (path === '/inventory/smart-stock/discrepancies') return <SmartDiscrepanciesScreen />;
+  if (path === '/inventory/smart-stock/warehouse-availability') return <SmartWarehouseAvailabilityScreen />;
+  if (path === '/inventory/smart-stock/ageing' || path === '/inventory/smart-stock/slow-moving') return <SmartAgeingScreen />;
+  if (path === '/inventory/smart-stock/alerts') return <SmartAlertsScreen />;
+  if (path === '/inventory/smart-stock/config') return <SmartConfigScreen />;
   m = matchPath('/materials/:id/edit', path);
   if (m) return <MaterialFormScreen materialId={m.id} />;
   m = matchPath('/materials/:id', path);

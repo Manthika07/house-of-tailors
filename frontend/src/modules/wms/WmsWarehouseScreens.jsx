@@ -21,6 +21,7 @@ const WMS_TABS = [
   { label: 'Reservations', path: '/inventory/reservations' },
   { label: 'Batches / Rolls', path: '/inventory/batches' },
   { label: 'Stock Counts', path: '/inventory/stock-counts' },
+  { label: '★ Smart Stock', path: '/inventory/smart-stock/dashboard' },
 ];
 
 export function WmsNav() {
