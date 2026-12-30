@@ -1,13 +1,22 @@
+import {
+  Activity,
+  Calendar,
+  ClipboardList,
+  LayoutDashboard,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
+import '../membership/membership.css';
 
 export const PRODUCTION_NAV_ITEMS = [
-  { label: 'Production Dashboard', path: '/production/dashboard' },
-  { label: 'Production Orders', path: '/production/orders' },
-  { label: 'Production Schedule', path: '/production/schedule' },
-  { label: 'Assign Tailor', path: '/production/assign-tailor' },
-  { label: '7-Stage Tracking', path: '/production/tracking' },
-  { label: 'Tailor Workload', path: '/production/workload' },
+  { label: 'Production Dashboard', path: '/production/dashboard', icon: LayoutDashboard },
+  { label: 'Production Orders', path: '/production/orders', icon: ClipboardList },
+  { label: 'Production Schedule', path: '/production/schedule', icon: Calendar },
+  { label: 'Assign Tailor', path: '/production/assign-tailor', icon: UserCheck },
+  { label: '7-Stage Tracking', path: '/production/tracking', icon: Activity },
+  { label: 'Tailor Workload', path: '/production/workload', icon: Users },
 ];
 
 export default function ProductionNav() {
@@ -19,14 +28,22 @@ export default function ProductionNav() {
     return path === p;
   };
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {PRODUCTION_NAV_ITEMS.map((item) => (
-          <button key={item.path} type="button" className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`} onClick={() => navigate(item.path)}>
-            {item.label}
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {PRODUCTION_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.path}
+            type="button"
+            className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate(item.path)}
+          >
+            <Icon size={13} />
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
