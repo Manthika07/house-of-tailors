@@ -127,16 +127,54 @@ export default function LayoutShell({ user, onLogout, children }) {
             }
             const Icon = mod.icon;
             const isActive = activeModule === mod.path;
+            const showMembershipSubs = mod.path === '/membership' && isActive && !collapsed;
             return (
-              <button
-                key={mod.path}
-                type="button"
-                className={`hot-nav-btn ${isActive ? 'active' : ''}`}
-                onClick={() => navigate(mod.path === '/promotions' ? '/promotions/dashboard' : mod.path === '/loyalty' ? '/loyalty/dashboard' : mod.path === '/membership' ? '/membership/dashboard' : mod.path)}
-              >
-                <Icon size={17} strokeWidth={1.85} />
-                <span>{mod.label}</span>
-              </button>
+              <div key={mod.path}>
+                <button
+                  type="button"
+                  className={`hot-nav-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => navigate(mod.path === '/promotions' ? '/promotions/dashboard' : mod.path === '/loyalty' ? '/loyalty/dashboard' : mod.path === '/membership' ? '/membership/dashboard' : mod.path)}
+                >
+                  <Icon size={17} strokeWidth={1.85} />
+                  <span>{mod.label}</span>
+                </button>
+                {showMembershipSubs && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.12rem', padding: '0.25rem 0 0.35rem 1.85rem' }}>
+                    {[
+                      ['Dashboard', '/membership/dashboard'],
+                      ['All Members', '/membership/members'],
+                      ['Register Member', '/membership/register'],
+                      ['Membership Plans', '/membership/plans'],
+                      ['Membership Tiers', '/membership/tiers'],
+                      ['Membership Cards', '/membership/cards'],
+                      ['Renewals', '/membership/renewals'],
+                      ['Approvals', '/membership/approvals'],
+                    ].map(([lbl, subPath]) => {
+                      const subActive = subPath === '/membership/cards' ? path.startsWith('/membership/cards') : path === subPath;
+                      return (
+                        <button
+                          key={subPath}
+                          type="button"
+                          onClick={() => navigate(subPath)}
+                          style={{
+                            textAlign: 'left',
+                            background: 'transparent',
+                            border: 0,
+                            color: subActive ? '#C49A3A' : '#B8B3A7',
+                            fontSize: '0.73rem',
+                            fontWeight: subActive ? 700 : 500,
+                            padding: '0.28rem 0.5rem',
+                            borderRadius: 6,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {subActive ? '• ' : ''}{lbl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>

@@ -122,12 +122,46 @@ router.get('/dashboard', (_req, res) => {
   const pendingApps = db.prepare("SELECT COUNT(*) AS cnt FROM membership_applications WHERE status='Pending'").get().cnt;
   const tiers = db.prepare('SELECT * FROM membership_tiers ORDER BY rank_order ASC').all();
 
-  const tierBreakdown = tiers.map((t) => ({
-    tier: t.name,
-    code: t.code,
-    count: members.filter((m) => m.tier_id === t.id).length,
-    activeCount: members.filter((m) => m.tier_id === t.id && m.status === 'Active').length,
-  }));
+  const plans = db.prepare('SELECT * FROM membership_plans ORDER BY fee_lkr ASC').all();
+  const cards = db.prepare(`
+    SELECT c.*, m.member_no, ct.name AS card_type_name,
+           mt.benefits_summary, t.bg_primary, t.bg_secondary, t.accent_color, t.text_color,
+           t.show_photo, t.show_qr, t.show_barcode, t.show_expiry, t.show_benefits, t.front_tagline, t.back_terms
+    FROM membership_cards c
+    JOIN membership_accounts m ON m.id = c.member_id
+    LEFT JOIN membership_tiers mt ON mt.id = m.tier_id
+    LEFT JOIN membership_card_types ct ON ct.id = c.card_type_id
+    LEFT JOIN membership_card_templates t ON t.id = c.template_id
+    ORDER BY c.issued_date DESC LIMIT 8
+  `).all();
+
+  const tierBreakdown = tiers.map((t) => {
+    const plan = plans.find((p) => p.tier_id === t.id);
+    return {
+      id: t.id,
+      tier: t.name,
+      code: t.code,
+      theme: t.card_theme || t.code.toLowerCase(),
+      discountPct: t.discount_pct,
+      pointsMultiplier: t.points_multiplier,
+      freeAlterations: t.free_alterations_per_year,
+      priorityAppointments: Boolean(t.priority_appointments),
+      doorstepPerk: t.doorstep_delivery_perk,
+      benefitsSummary: t.benefits_summary,
+      annualFee: plan ? Number(plan.fee_lkr || 0) : 0,
+      count: members.filter((m) => m.tier_id === t.id).length,
+      activeCount: members.filter((m) => m.tier_id === t.id && m.status === 'Active').length,
+    };
+  });
+
+  // Real 12-month cumulative enrollment series derived from membership start_date
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const growthSeries = months.map((label, idx) => {
+    const monthEnd = `2026-${String(idx + 1).padStart(2, '0')}-31`;
+    const total = members.filter((m) => String(m.start_date || '2026-01-01') <= monthEnd).length;
+    const active = members.filter((m) => String(m.start_date || '2026-01-01') <= monthEnd && m.status === 'Active').length;
+    return { label, total, active };
+  });
 
   res.json({
     kpis: {
@@ -141,7 +175,9 @@ router.get('/dashboard', (_req, res) => {
       activePlans: db.prepare("SELECT COUNT(*) AS cnt FROM membership_plans WHERE status='Active'").get().cnt,
     },
     tierBreakdown,
-    recentMembers: members.slice(0, 8),
+    growthSeries,
+    previewCards: cards,
+    recentMembers: members.slice(0, 6),
   });
 });
 
