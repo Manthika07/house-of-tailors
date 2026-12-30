@@ -250,10 +250,10 @@ import {
   LoyaltyRedeemRulesScreen,
   LoyaltySegmentsScreen,
 } from './modules/growth/LoyaltyAdvancedScreens';
+import MembershipDirectoryScreen from './modules/membership/MembershipDirectoryScreen';
 import {
   MembershipDashboardScreen,
   MembershipMemberProfileScreen,
-  MembershipMembersScreen,
   MembershipRegisterScreen,
 } from './modules/membership/MembershipScreens';
 import {
@@ -831,7 +831,7 @@ function AppRoutes({ user }) {
 
   // Membership Management (Complete 18-Route Module)
   if (path === '/membership' || path === '/membership/dashboard') return <MembershipDashboardScreen />;
-  if (path === '/membership/members') return <MembershipMembersScreen />;
+  if (path === '/membership/members') return <MembershipDirectoryScreen />;
   if (path === '/membership/register') return <MembershipRegisterScreen />;
   m = matchPath('/membership/members/:id', path);
   if (m) return <MembershipFullProfileScreen memberId={m.id} />;
@@ -863,9 +863,9 @@ function AppRoutes({ user }) {
   if (path === '/membership/approvals') return <MembershipApplicationsScreen title="Membership Approvals" />;
   if (path === '/membership/analytics') return <MembershipAnalyticsScreen />;
   if (path === '/membership/history') return <MembershipHistoryScreen />;
-  if (path === '/membership/inactive') return <MembershipMembersScreen statusFilter="inactive" title="Cancelled & Suspended Members" />;
-  if (path === '/membership/suspended') return <MembershipMembersScreen statusFilter="Suspended" title="Suspended Members" />;
-  if (path === '/membership/cancelled') return <MembershipMembersScreen statusFilter="Cancelled" title="Cancelled Members" />;
+  if (path === '/membership/inactive') return <MembershipDirectoryScreen statusFilter="inactive" title="Cancelled & Suspended Members" />;
+  if (path === '/membership/suspended') return <MembershipDirectoryScreen statusFilter="Suspended" title="Suspended Members" />;
+  if (path === '/membership/cancelled') return <MembershipDirectoryScreen statusFilter="Cancelled" title="Cancelled Members" />;
   if (path === '/membership/reports') return <MembershipAnalyticsScreen />;
   if (path === '/membership/notifications') return <MembershipNotificationsScreen />;
   if (path === '/membership/automation') return <MembershipAutomationScreen />;

@@ -201,25 +201,153 @@ router.get('/analytics', (_req, res) => {
 // MEMBERS CRUD, LIFECYCLE, UPGRADES, DOWNGRADES, RENEWALS
 // =========================================================================
 router.get('/members', (req, res) => {
-  const { status = '', tierId = '', search = '' } = req.query;
-  let rows = db.prepare(`
+  const {
+    status = '',
+    tierId = '',
+    planId = '',
+    cardStatus = '',
+    startDate = '',
+    endDate = '',
+    branchName = '',
+    autoRenew = '',
+    search = '',
+  } = req.query;
+
+  const allRows = db.prepare(`
     SELECT m.*, c.full_name, c.customer_code, c.phone, c.email,
            t.name AS tier_name, t.discount_pct, t.card_theme, t.points_multiplier,
-           p.name AS plan_name, p.fee_lkr, p.free_alterations
+           p.name AS plan_name, p.fee_lkr, p.free_alterations,
+           (SELECT mc.id FROM membership_cards mc WHERE mc.member_id = m.id ORDER BY mc.issued_date DESC, mc.rowid DESC LIMIT 1) AS card_id,
+           (SELECT mc.card_no FROM membership_cards mc WHERE mc.member_id = m.id ORDER BY mc.issued_date DESC, mc.rowid DESC LIMIT 1) AS card_no,
+           (SELECT mc.status FROM membership_cards mc WHERE mc.member_id = m.id ORDER BY mc.issued_date DESC, mc.rowid DESC LIMIT 1) AS card_status,
+           (SELECT COUNT(*) FROM orders o WHERE o.customer_id = m.customer_id) AS orders_count,
+           COALESCE((SELECT SUM(o.total_amount) FROM orders o WHERE o.customer_id = m.customer_id), 0) AS total_spending
     FROM membership_accounts m
     JOIN customers c ON c.id = m.customer_id
     LEFT JOIN membership_tiers t ON t.id = m.tier_id
     LEFT JOIN membership_plans p ON p.id = m.plan_id
     ORDER BY m.created_at DESC
   `).all();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const monthPrefix = today.slice(0, 7);
+  const pendingApprovals = db.prepare("SELECT COUNT(*) AS cnt FROM membership_applications WHERE status='Pending'").get().cnt;
+  const membershipRevenue = r2(db.prepare('SELECT COALESCE(SUM(amount), 0) AS s FROM membership_payments').get().s);
+
+  const summary = {
+    totalMembers: allRows.length,
+    activeMembers: allRows.filter((r) => r.status === 'Active').length,
+    newThisMonth: allRows.filter((r) => String(r.start_date || '').startsWith(monthPrefix) || String(r.created_at || '').startsWith(monthPrefix)).length,
+    expiringNext30: allRows.filter((r) => r.status === 'Active' && r.end_date >= today && r.end_date <= in30).length,
+    expiredMembers: allRows.filter((r) => r.status === 'Expired' || (r.status === 'Active' && r.end_date < today)).length,
+    suspendedMembers: allRows.filter((r) => r.status === 'Suspended').length,
+    pendingApprovals,
+    membershipRevenue,
+  };
+
+  let rows = allRows;
   if (status === 'inactive') rows = rows.filter((r) => ['Suspended', 'Cancelled', 'Expired'].includes(r.status));
+  else if (status === 'Expiring') rows = rows.filter((r) => r.status === 'Active' && r.end_date >= today && r.end_date <= in30);
   else if (status) rows = rows.filter((r) => r.status === status);
+
   if (tierId) rows = rows.filter((r) => r.tier_id === tierId);
+  if (planId) rows = rows.filter((r) => r.plan_id === planId);
+  if (cardStatus === 'None') rows = rows.filter((r) => !r.card_status);
+  else if (cardStatus) rows = rows.filter((r) => r.card_status === cardStatus);
+  if (startDate) rows = rows.filter((r) => String(r.start_date || '') >= startDate);
+  if (endDate) rows = rows.filter((r) => String(r.end_date || '') <= endDate);
+  if (branchName) rows = rows.filter((r) => String(r.branch_name || '') === branchName);
+  if (autoRenew === '1' || autoRenew === '0') rows = rows.filter((r) => String(r.auto_renew ? 1 : 0) === autoRenew);
+
   if (search) {
     const q = search.toLowerCase();
-    rows = rows.filter((r) => `${r.member_no} ${r.full_name} ${r.phone} ${r.plan_name}`.toLowerCase().includes(q));
+    rows = rows.filter((r) =>
+      `${r.member_no} ${r.full_name} ${r.phone || ''} ${r.email || ''} ${r.plan_name || ''} ${r.card_no || ''}`
+        .toLowerCase()
+        .includes(q)
+    );
   }
-  res.json({ members: rows });
+
+  const tiers = db.prepare('SELECT id, name, code FROM membership_tiers ORDER BY rank_order ASC').all();
+  const plans = db.prepare('SELECT id, name, code FROM membership_plans ORDER BY fee_lkr ASC').all();
+  const branches = [...new Set(allRows.map((r) => r.branch_name).filter(Boolean))];
+
+  res.json({ members: rows, summary, filterOptions: { tiers, plans, branches } });
+});
+
+router.post('/members/bulk-status', (req, res) => {
+  const { memberIds = [], status, reason = 'Bulk status update from directory' } = req.body || {};
+  const allowed = ['Active', 'Suspended', 'Cancelled', 'Expired'];
+  if (!Array.isArray(memberIds) || memberIds.length === 0) return res.status(400).json({ message: 'Select at least one member.' });
+  if (!allowed.includes(status)) return res.status(400).json({ message: 'Invalid status.' });
+  const actor = req.user.fullName || req.user.username;
+  let updated = 0;
+  for (const id of memberIds) {
+    const m = db.prepare('SELECT * FROM membership_accounts WHERE id = ?').get(id);
+    if (!m) continue;
+    db.prepare('UPDATE membership_accounts SET status = ? WHERE id = ?').run(status, m.id);
+    db.prepare('UPDATE membership_cards SET status = ? WHERE member_id = ?').run(status === 'Active' ? 'Active' : status, m.id);
+    db.prepare('INSERT INTO membership_history (id, member_id, event_type, old_value, new_value, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('mhis'), m.id, 'Bulk Status', m.status, status, reason, actor);
+    updated += 1;
+  }
+  logAudit(actor, `Bulk Membership ${status}`, 'Membership', `${updated} member(s): ${reason}`);
+  res.json({ updated, status });
+});
+
+router.post('/members/bulk-renew', (req, res) => {
+  const { memberIds = [], months = 12, paymentMethod = 'Cash' } = req.body || {};
+  if (!Array.isArray(memberIds) || memberIds.length === 0) return res.status(400).json({ message: 'Select at least one member.' });
+  const actor = req.user.fullName || req.user.username;
+  const today = new Date().toISOString().slice(0, 10);
+  let renewed = 0;
+  for (const id of memberIds) {
+    const m = db.prepare('SELECT * FROM membership_accounts WHERE id = ?').get(id);
+    if (!m) continue;
+    const baseDate = m.end_date > today ? m.end_date : today;
+    const newEnd = addMonths(baseDate, months);
+    const rNo = nextNo('REN-', 'membership_renewals', 'renewal_no', 100, 4);
+    db.prepare('INSERT INTO membership_renewals (id, renewal_no, member_id, old_end_date, new_end_date, fee_lkr, payment_method, processed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('mren'), rNo, m.id, m.end_date, newEnd, 0, paymentMethod, actor);
+    db.prepare("UPDATE membership_accounts SET end_date=?, status='Active', alterations_used=0 WHERE id=?").run(newEnd, m.id);
+    db.prepare("UPDATE membership_cards SET valid_until=?, status='Active' WHERE member_id=?").run(newEnd, m.id);
+    db.prepare('INSERT INTO membership_history (id, member_id, event_type, old_value, new_value, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('mhis'), m.id, 'Bulk Renewed', m.end_date, newEnd, `Bulk renewed ${months}m (${rNo})`, actor);
+    renewed += 1;
+  }
+  logAudit(actor, 'Bulk Membership Renew', 'Membership', `${renewed} member(s) renewed by ${months}m`);
+  res.json({ renewed, months });
+});
+
+router.post('/members/bulk-generate-cards', (req, res) => {
+  const { memberIds = [] } = req.body || {};
+  if (!Array.isArray(memberIds) || memberIds.length === 0) return res.status(400).json({ message: 'Select at least one member.' });
+  const actor = req.user.fullName || req.user.username;
+  let created = 0;
+  let skipped = 0;
+  for (const id of memberIds) {
+    const m = db.prepare(`
+      SELECT m.*, c.full_name, t.name AS tier_name, t.card_theme
+      FROM membership_accounts m
+      JOIN customers c ON c.id = m.customer_id
+      LEFT JOIN membership_tiers t ON t.id = m.tier_id
+      WHERE m.id = ?
+    `).get(id);
+    if (!m) continue;
+    const existing = db.prepare("SELECT id FROM membership_cards WHERE member_id = ? AND status = 'Active'").get(m.id);
+    if (existing) { skipped += 1; continue; }
+    const cardNo = nextNo('CRD-', 'membership_cards', 'card_no', 1004, 4);
+    db.prepare(`
+      INSERT INTO membership_cards (id, card_no, member_id, customer_id, tier_name, holder_name, issued_date, valid_until, card_theme, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(uid('mcd'), cardNo, m.id, m.customer_id, m.tier_name || 'Silver', m.full_name, new Date().toISOString().slice(0, 10), m.end_date, m.card_theme || 'silver', 'Active');
+    db.prepare('INSERT INTO membership_history (id, member_id, event_type, old_value, new_value, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(uid('mhis'), m.id, 'Card Generated', 'None', cardNo, 'Generated via bulk action', actor);
+    created += 1;
+  }
+  logAudit(actor, 'Bulk Generate Cards', 'Membership', `Created ${created}, skipped ${skipped}`);
+  res.json({ created, skipped });
 });
 
 router.get('/members/:id', (req, res) => {
