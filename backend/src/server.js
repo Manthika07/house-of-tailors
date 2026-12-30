@@ -22,6 +22,7 @@ import settingsMgmtRoutes from './routes/settings.js';
 import growthRoutes from './routes/growth.js';
 import membershipRoutes from './routes/membership.js';
 import membershipCardsRoutes from './routes/membershipCards.js';
+import posPaymentsRoutes from './routes/posPayments.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -61,6 +62,7 @@ app.use('/api/settings-mgmt', settingsMgmtRoutes);
 app.use('/api/growth', growthRoutes);
 app.use('/api/membership', membershipRoutes);
 app.use('/api/membership-cards', membershipCardsRoutes);
+app.use('/api/pos-payments', posPaymentsRoutes);
 app.use('/api/engagement', membershipRoutes);
 app.use('/api', apiRoutes);
 

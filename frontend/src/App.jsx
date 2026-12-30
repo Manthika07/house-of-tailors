@@ -125,6 +125,23 @@ import { PaymentDetailScreen, PaymentsScreen } from './modules/pos/PosPaymentScr
 import { DiscountsScreen, RefundsScreen, TaxesScreen } from './modules/pos/PosAdminScreens';
 import { CashRegisterScreen, ReceiptsScreen, SalesHistoryScreen } from './modules/pos/PosRegisterHistoryScreens';
 import { PosHeldSalesScreen, PosShiftsScreen, PosSplitCheckoutScreen } from './modules/pos/PosAdvancedScreens';
+import { AdvanceDashboardScreen, AdvanceListScreen, ReceiveAdvanceScreen } from './modules/pos/PosAdvanceScreens';
+import {
+  CreditApplicationsScreen,
+  CreditCollectionsScreen,
+  CreditCustomersScreen,
+  CreditDashboardScreen,
+  CreditHistoryScreen,
+  CreditInstallmentsScreen,
+  CreditSalesScreen,
+  CreditSettingsScreen,
+} from './modules/pos/PosCreditScreens';
+import {
+  PosCashMovementsScreen,
+  PosPaymentAdminScreen,
+  PosPaymentHubScreen,
+  PosVouchersScreen,
+} from './modules/pos/PosPaymentAdminScreens';
 import PaymentDashboardScreen from './modules/payments/PaymentDashboardScreen';
 import { PaymentLedgerScreen, TransactionDetailScreen } from './modules/payments/PaymentLedgerScreens';
 import { AdvancePaymentsScreen, CustomerPaymentProfileScreen, CustomerPaymentsScreen as LedgerCustomerPaymentsScreen, ReceivePaymentScreen } from './modules/payments/ReceiveAndCustomerScreens';
@@ -438,6 +455,39 @@ function AppRoutes({ user }) {
   if (path === '/pos/shifts') return <PosShiftsScreen />;
   if (path === '/pos/history') return <SalesHistoryScreen />;
   if (path === '/pos/receipts') return <ReceiptsScreen />;
+
+  // Consolidated POS Payment Management Hub, Vouchers, Cash Movements & Admin
+  if (path === '/pos/payment-hub') return <PosPaymentHubScreen />;
+  if (path === '/pos/vouchers') return <PosVouchersScreen />;
+  if (path === '/pos/cash-movements') return <PosCashMovementsScreen />;
+  if (path === '/pos/payment-admin/gateways') return <PosPaymentAdminScreen section="gateways" />;
+  if (path === '/pos/payment-admin/banks') return <PosPaymentAdminScreen section="banks" />;
+  if (path === '/pos/payment-admin/fees') return <PosPaymentAdminScreen section="fees" />;
+  if (path === '/pos/payment-admin/approvals') return <PosPaymentAdminScreen section="approvals" />;
+  if (path === '/pos/payment-admin/numbering' || path === '/pos/payment-admin/settings') return <PosPaymentAdminScreen section="numbering" />;
+
+  // Advance Payment Management (10 Routes)
+  if (path === '/pos/advance-payments/dashboard' || path === '/pos/advance-payments/reports') return <AdvanceDashboardScreen />;
+  if (path === '/pos/advance-payments' || path === '/pos/advance-payments/history') return <AdvanceListScreen />;
+  if (path === '/pos/advance-payments/create') return <ReceiveAdvanceScreen />;
+  if (path === '/pos/advance-payments/customers') return <AdvanceListScreen title="Customer Advances" subtitle="Advances grouped by customer master record" />;
+  if (path === '/pos/advance-payments/orders') return <AdvanceListScreen scope="orders" title="Order Advances" subtitle="Advances linked directly to bespoke tailoring orders" />;
+  if (path === '/pos/advance-payments/unallocated') return <AdvanceListScreen scope="unallocated" title="Unallocated Advances" subtitle="Available customer deposits awaiting invoice allocation" />;
+  if (path === '/pos/advance-payments/allocations') return <AdvanceListScreen scope="unallocated" title="Advance Allocations" subtitle="Allocate available customer advances to open invoices" />;
+  if (path === '/pos/advance-payments/refunds') return <AdvanceListScreen scope="refunded" title="Advance Refunds" subtitle="Tracked advance refund & reversal history" />;
+
+  // Credit Payment Management (16 Routes)
+  if (path === '/pos/credit/dashboard' || path === '/pos/credit/reports') return <CreditDashboardScreen />;
+  if (path === '/pos/credit/customers' || path === '/pos/credit/limits') return <CreditCustomersScreen />;
+  if (path === '/pos/credit/outstanding' || path === '/pos/credit/settlements' || path === '/pos/credit/statements') return <CreditCustomersScreen title="Outstanding Credit & Settlements" onlyOutstanding />;
+  if (path === '/pos/credit/applications') return <CreditApplicationsScreen />;
+  if (path === '/pos/credit/approvals') return <CreditApplicationsScreen title="Credit Approvals" />;
+  if (path === '/pos/credit/sales') return <CreditSalesScreen />;
+  if (path === '/pos/credit/overdue') return <CreditSalesScreen onlyOverdue title="Overdue Credit Sales" />;
+  if (path === '/pos/credit/installments') return <CreditInstallmentsScreen />;
+  if (path === '/pos/credit/collections') return <CreditCollectionsScreen />;
+  if (path === '/pos/credit/history' || path === '/pos/credit/adjustments') return <CreditHistoryScreen />;
+  if (path === '/pos/credit/settings') return <CreditSettingsScreen />;
 
   // Payments & Receipts (Complete 17-Route Central Ledger Module)
   if (path === '/payments/dashboard' || path === '/payments/overview') return <PaymentDashboardScreen />;

@@ -1482,6 +1482,183 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== COMPLETE POS PAYMENT MANAGEMENT (LINKED TO CENTRAL payments) ====================
+  CREATE TABLE IF NOT EXISTS credit_accounts (
+    id TEXT PRIMARY KEY,
+    account_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT UNIQUE NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    credit_limit REAL NOT NULL DEFAULT 0,
+    outstanding_balance REAL NOT NULL DEFAULT 0,
+    credit_period_days INTEGER NOT NULL DEFAULT 30,
+    status TEXT NOT NULL DEFAULT 'Active',
+    approved_by TEXT DEFAULT 'Sinethyaa K.',
+    approved_at TEXT DEFAULT (datetime('now')),
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_applications (
+    id TEXT PRIMARY KEY,
+    app_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    requested_limit REAL NOT NULL DEFAULT 0,
+    credit_period_days INTEGER NOT NULL DEFAULT 30,
+    justification TEXT,
+    risk_score TEXT DEFAULT 'Standard',
+    status TEXT NOT NULL DEFAULT 'Pending',
+    reviewed_by TEXT,
+    review_note TEXT,
+    submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    decided_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_limits_history (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES credit_accounts(id) ON DELETE CASCADE,
+    old_limit REAL NOT NULL,
+    new_limit REAL NOT NULL,
+    reason TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_sales (
+    id TEXT PRIMARY KEY,
+    credit_sale_no TEXT UNIQUE NOT NULL,
+    account_id TEXT NOT NULL REFERENCES credit_accounts(id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL REFERENCES customers(id),
+    invoice_id TEXT REFERENCES invoices(id) ON DELETE SET NULL,
+    order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+    principal_amount REAL NOT NULL,
+    down_payment REAL NOT NULL DEFAULT 0,
+    settled_amount REAL NOT NULL DEFAULT 0,
+    balance_due REAL NOT NULL,
+    due_date TEXT NOT NULL,
+    arrangement_type TEXT NOT NULL DEFAULT 'Credit',
+    status TEXT NOT NULL DEFAULT 'Open',
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_settlements (
+    id TEXT PRIMARY KEY,
+    settlement_no TEXT UNIQUE NOT NULL,
+    account_id TEXT NOT NULL REFERENCES credit_accounts(id) ON DELETE CASCADE,
+    credit_sale_id TEXT REFERENCES credit_sales(id) ON DELETE SET NULL,
+    payment_id TEXT REFERENCES payments(id) ON DELETE SET NULL,
+    amount REAL NOT NULL,
+    method TEXT NOT NULL DEFAULT 'Cash',
+    reference_no TEXT,
+    recorded_by TEXT,
+    settled_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_installments (
+    id TEXT PRIMARY KEY,
+    credit_sale_id TEXT NOT NULL REFERENCES credit_sales(id) ON DELETE CASCADE,
+    installment_no INTEGER NOT NULL,
+    due_date TEXT NOT NULL,
+    scheduled_amount REAL NOT NULL,
+    paid_amount REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Pending',
+    paid_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_collections (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES credit_accounts(id) ON DELETE CASCADE,
+    contact_method TEXT NOT NULL DEFAULT 'Phone Call',
+    promised_date TEXT,
+    promised_amount REAL DEFAULT 0,
+    notes TEXT NOT NULL,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_adjustments (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES credit_accounts(id) ON DELETE CASCADE,
+    adjustment_type TEXT NOT NULL DEFAULT 'Adjustment',
+    amount REAL NOT NULL,
+    reason TEXT NOT NULL,
+    approved_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_settings (
+    id TEXT PRIMARY KEY,
+    default_credit_limit REAL DEFAULT 50000,
+    default_period_days INTEGER DEFAULT 30,
+    max_installments INTEGER DEFAULT 6,
+    late_fee_pct REAL DEFAULT 0,
+    require_approval_above REAL DEFAULT 50000,
+    auto_suspend_overdue_days INTEGER DEFAULT 60,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS gift_vouchers (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    issued_to_customer_id TEXT REFERENCES customers(id) ON DELETE SET NULL,
+    original_value REAL NOT NULL,
+    remaining_balance REAL NOT NULL,
+    expires_at TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_gateway_configs (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    provider_name TEXT NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'Online Payment',
+    mode TEXT NOT NULL DEFAULT 'Sandbox',
+    fee_pct REAL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Configured',
+    notes TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_bank_configs (
+    id TEXT PRIMARY KEY,
+    bank_name TEXT NOT NULL,
+    branch TEXT,
+    account_name TEXT NOT NULL,
+    account_no TEXT NOT NULL,
+    currency TEXT DEFAULT 'LKR',
+    is_default INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_fee_rules (
+    id TEXT PRIMARY KEY,
+    method_name TEXT NOT NULL,
+    fee_type TEXT NOT NULL DEFAULT 'Percentage',
+    fee_value REAL NOT NULL DEFAULT 0,
+    paid_by TEXT NOT NULL DEFAULT 'Business',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_approval_rules (
+    id TEXT PRIMARY KEY,
+    rule_name TEXT NOT NULL,
+    applies_to TEXT NOT NULL,
+    threshold_lkr REAL NOT NULL DEFAULT 0,
+    approver_role TEXT NOT NULL DEFAULT 'Manager',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS payment_numbering_configs (
+    id TEXT PRIMARY KEY,
+    receipt_prefix TEXT DEFAULT 'RCP-2026-',
+    advance_prefix TEXT DEFAULT 'ADV-2026-',
+    credit_prefix TEXT DEFAULT 'CRD-SL-',
+    settlement_prefix TEXT DEFAULT 'STL-',
+    refund_prefix TEXT DEFAULT 'REF-2026-',
+    voucher_prefix TEXT DEFAULT 'GV-HOT-',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -2076,6 +2253,9 @@ const safeAlters = [
   "ALTER TABLE membership_cards ADD COLUMN printed_count INTEGER DEFAULT 0",
   "ALTER TABLE membership_cards ADD COLUMN last_printed_at TEXT",
   "ALTER TABLE membership_cards ADD COLUMN notes TEXT",
+  "ALTER TABLE payments ADD COLUMN arrangement_type TEXT DEFAULT 'Full'",
+  "ALTER TABLE payments ADD COLUMN transaction_ref TEXT",
+  "ALTER TABLE customer_advances ADD COLUMN advance_category TEXT DEFAULT 'Order Booking Advance'",
 ];
 for (const sql of safeAlters) {
   try {
