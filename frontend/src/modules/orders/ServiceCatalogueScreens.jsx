@@ -68,6 +68,9 @@ export function CategoryDashboardScreen() {
               <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#9B7520', letterSpacing: '0.06em' }}>{c.category_no} • {c.code}</span>
               <StatusBadge status={c.status} />
             </div>
+            <div style={{ fontFamily: "'Courier New', monospace", fontSize: '0.76rem', fontWeight: 800, color: '#171717', background: '#F6F2E7', display: 'inline-block', padding: '0.12rem 0.45rem', borderRadius: 5, marginTop: 4, letterSpacing: '0.08em' }}>
+              {c.digital_code}
+            </div>
             <h3 style={{ margin: '0.35rem 0 0.2rem', fontSize: '1rem' }}>{c.name}</h3>
             <div style={{ fontSize: '0.76rem', color: '#6B6A65', marginBottom: '0.6rem' }}>{c.description}</div>
             <div className="pos-summary-line"><span>Tailoring Types</span><strong>{c.typeCount}</strong></div>
@@ -95,7 +98,7 @@ export function AllCategoriesScreen() {
       <ServiceCatalogueNav />
       <PageHeader title="All Tailoring Categories" subtitle="Unique auto-generated category numbering (CAT-###) preserved permanently even after archiving" actions={<button type="button" className="btn-gold" onClick={() => navigate('/orders/categories/create')}><Plus size={14} /> Create Category</button>} />
       {msg && <div className="hot-alert-success" style={{ marginBottom: '0.7rem' }}>{msg}</div>}
-      <div className="hot-card"><table className="hot-table"><thead><tr><th>Category #</th><th>Code</th><th>Name</th><th>Gender</th><th>Group</th><th>Types</th><th>Lead Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>{cats.map((c) => <tr key={c.id}><td><strong>{c.category_no}</strong></td><td><code>{c.code}</code></td><td><strong>{c.name}</strong></td><td>{c.gender}</td><td>{c.garment_group}</td><td>{c.type_count}</td><td>{c.default_delivery_days}d</td><td><StatusBadge status={c.status} /></td><td style={{ display: 'flex', gap: 5 }}><button type="button" className="btn-gold btn-sm" onClick={() => navigate(`/orders/categories/${c.id}`)}>View Types</button>{c.status === 'Active' && <button type="button" className="btn-outline btn-sm" onClick={() => archiveCat(c.id)}><Archive size={12} /></button>}</td></tr>)}</tbody></table></div>
+      <div className="hot-card"><table className="hot-table"><thead><tr><th>Digital Code (12d)</th><th>Category #</th><th>Code</th><th>Name</th><th>Gender</th><th>Types</th><th>Lead</th><th>Status</th><th>Actions</th></tr></thead><tbody>{cats.map((c) => <tr key={c.id}><td><code style={{ fontWeight: 800, letterSpacing: '0.06em', background: '#FAF3DF', padding: '0.15rem 0.4rem', borderRadius: 5 }}>{c.digital_code}</code></td><td><strong>{c.category_no}</strong></td><td><code>{c.code}</code></td><td><strong>{c.name}</strong></td><td>{c.gender}</td><td>{c.type_count}</td><td>{c.default_delivery_days}d</td><td><StatusBadge status={c.status} /></td><td style={{ display: 'flex', gap: 5 }}><button type="button" className="btn-gold btn-sm" onClick={() => navigate(`/orders/categories/${c.id}`)}>View Types</button>{c.status === 'Active' && <button type="button" className="btn-outline btn-sm" onClick={() => archiveCat(c.id)}><Archive size={12} /></button>}</td></tr>)}</tbody></table></div>
     </div>
   );
 }
@@ -150,9 +153,9 @@ export function CategoryDetailScreen({ categoryId }) {
   return (
     <div>
       <ServiceCatalogueNav />
-      <PageHeader title={`${c.category_no} — ${c.name}`} subtitle={`Code: ${c.code} • ${c.description || ''}`} />
+      <PageHeader title={`${c.category_no} — ${c.name}`} subtitle={`Digital Code: ${c.digital_code || '—'} • Short Code: ${c.code} • ${c.description || ''}`} />
       <div className="hot-grid-2">
-        <div className="hot-card"><h3 style={{ marginTop: 0 }}>Tailoring Types</h3><table className="hot-table"><thead><tr><th>Type #</th><th>Name</th><th>Starting</th><th>Standard</th><th>Premium</th><th>Express</th></tr></thead><tbody>{data.types.map((t) => <tr key={t.id}><td><strong>{t.type_no}</strong></td><td>{t.name}</td><td>{formatLKR(t.starting_price)}</td><td><strong>{formatLKR(t.standard_price)}</strong></td><td>{formatLKR(t.premium_price)}</td><td>+{formatLKR(t.express_surcharge)}</td></tr>)}</tbody></table></div>
+        <div className="hot-card"><h3 style={{ marginTop: 0 }}>Tailoring Types</h3><table className="hot-table"><thead><tr><th>Digital Code (12d)</th><th>Type #</th><th>Name</th><th>Starting</th><th>Standard</th><th>Premium</th></tr></thead><tbody>{data.types.map((t) => <tr key={t.id}><td><code style={{ fontWeight: 800, letterSpacing: '0.06em', background: '#FAF3DF', padding: '0.15rem 0.4rem', borderRadius: 5 }}>{t.digital_code}</code></td><td><strong>{t.type_no}</strong></td><td>{t.name}</td><td>{formatLKR(t.starting_price)}</td><td><strong>{formatLKR(t.standard_price)}</strong></td><td>{formatLKR(t.premium_price)}</td></tr>)}</tbody></table></div>
         <form className="hot-card" onSubmit={addType} style={{ alignSelf: 'start' }}>
           <h3 style={{ marginTop: 0 }}>Add Tailoring Type under {c.code}</h3>
           <div className="hot-form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -240,12 +243,19 @@ export function ServiceCatalogueScreen() {
 // ---------------- 6. TYPES REGISTER, PRICE LISTS, RULES & HISTORY ----------------
 export function TailoringTypesScreen() {
   const [types, setTypes] = useState([]);
+  const [scanCode, setScanCode] = useState('');
   useEffect(() => { api.get('/api/service-catalogue/types').then((d) => setTypes(d.types || [])).catch(() => {}); }, []);
+  const visible = scanCode.trim()
+    ? types.filter((t) => `${t.digital_code || ''} ${t.type_no} ${t.name} ${t.category_code}`.toLowerCase().includes(scanCode.trim().toLowerCase()))
+    : types;
   return (
     <div>
       <ServiceCatalogueNav />
-      <PageHeader title="All Tailoring Types" subtitle="Master register of garment/service types with starting, standard, premium & express rates" />
-      <div className="hot-card" style={{ overflowX: 'auto' }}><table className="hot-table"><thead><tr><th>Type #</th><th>Category</th><th>Tailoring Type</th><th>Starting</th><th>Standard</th><th>Premium</th><th>Express</th><th>Fabric</th><th>Days</th></tr></thead><tbody>{types.map((t) => <tr key={t.id}><td><strong>{t.type_no}</strong></td><td>{t.category_no} ({t.category_code})</td><td><strong>{t.name}</strong></td><td>{formatLKR(t.starting_price)}</td><td><strong>{formatLKR(t.standard_price)}</strong></td><td>{formatLKR(t.premium_price)}</td><td>+{formatLKR(t.express_surcharge)}</td><td>{t.fabric_requirement}</td><td>{t.production_days}d</td></tr>)}</tbody></table></div>
+      <PageHeader title="All Tailoring Types" subtitle="Unique 12-digit digital codes (e.g. 852058526594) ready for scanner/numpad lookup" />
+      <div className="hot-card" style={{ marginBottom: '0.8rem', display: 'flex', gap: '0.5rem' }}>
+        <input className="hot-input" style={{ maxWidth: 360, fontFamily: "'Courier New', monospace", letterSpacing: '0.06em' }} placeholder="Scan or enter 12-digit digital code (e.g. 852058526594)..." value={scanCode} onChange={(e) => setScanCode(e.target.value)} />
+      </div>
+      <div className="hot-card" style={{ overflowX: 'auto' }}><table className="hot-table"><thead><tr><th>Digital Code (12d)</th><th>Type #</th><th>Category</th><th>Tailoring Type</th><th>Starting</th><th>Standard</th><th>Premium</th><th>Express</th><th>Days</th></tr></thead><tbody>{visible.map((t) => <tr key={t.id}><td><code style={{ fontWeight: 800, letterSpacing: '0.06em', background: '#FAF3DF', padding: '0.15rem 0.4rem', borderRadius: 5 }}>{t.digital_code}</code></td><td><strong>{t.type_no}</strong></td><td>{t.category_no} ({t.category_code})</td><td><strong>{t.name}</strong></td><td>{formatLKR(t.starting_price)}</td><td><strong>{formatLKR(t.standard_price)}</strong></td><td>{formatLKR(t.premium_price)}</td><td>+{formatLKR(t.express_surcharge)}</td><td>{t.production_days}d</td></tr>)}</tbody></table></div>
     </div>
   );
 }

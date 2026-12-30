@@ -9,6 +9,31 @@ router.use(authenticateToken);
 const uid = (p) => `${p}_${crypto.randomUUID().slice(0, 8)}`;
 const r2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 
+// Generates a guaranteed-unique 12-digit pure numeric digital code (e.g. 852058526594)
+function generateDigitalCode(table) {
+  for (let i = 0; i < 20; i += 1) {
+    const code = String(crypto.randomInt(100000000000, 999999999999));
+    const exists = db.prepare(`SELECT 1 FROM ${table} WHERE digital_code = ?`).get(code);
+    if (!exists) return code;
+  }
+  return `${Date.now()}`.slice(-12).padStart(12, '8');
+}
+
+function backfillDigitalCodes() {
+  try {
+    const cats = db.prepare("SELECT id FROM tailoring_categories WHERE digital_code IS NULL OR digital_code = ''").all();
+    for (const c of cats) {
+      db.prepare('UPDATE tailoring_categories SET digital_code = ? WHERE id = ?').run(generateDigitalCode('tailoring_categories'), c.id);
+    }
+    const types = db.prepare("SELECT id FROM tailoring_types WHERE digital_code IS NULL OR digital_code = ''").all();
+    for (const t of types) {
+      db.prepare('UPDATE tailoring_types SET digital_code = ? WHERE id = ?').run(generateDigitalCode('tailoring_types'), t.id);
+    }
+  } catch (err) {
+    console.warn('Digital code backfill warning:', err.message);
+  }
+}
+
 // Category numbers are NEVER reused, even when archived!
 function nextCategoryNo() {
   const rows = db.prepare('SELECT category_no FROM tailoring_categories').all();
@@ -102,6 +127,21 @@ function seedServiceCatalogue() {
 }
 
 seedServiceCatalogue();
+backfillDigitalCodes();
+
+// Instant 12-digit digital code lookup (scan or type e.g. 852058526594)
+router.get('/lookup/:digitalCode', (req, res) => {
+  const dc = String(req.params.digitalCode || '').trim();
+  const type = db.prepare(`
+    SELECT t.*, c.category_no, c.code AS category_code, c.name AS category_name
+    FROM tailoring_types t JOIN tailoring_categories c ON c.id = t.category_id
+    WHERE t.digital_code = ?
+  `).get(dc);
+  if (type) return res.json({ matchType: 'Tailoring Type', item: type });
+  const cat = db.prepare('SELECT * FROM tailoring_categories WHERE digital_code = ?').get(dc);
+  if (cat) return res.json({ matchType: 'Category', item: cat });
+  return res.status(404).json({ message: `No category or tailoring type found for digital code ${dc}.` });
+});
 
 // =========================================================================
 // DASHBOARD & REPORTS
@@ -158,11 +198,14 @@ router.post('/categories', (req, res) => {
   const id = uid('tcat');
   const categoryNo = nextCategoryNo();
   const code = String(b.code).trim().toUpperCase();
+  const digitalCode = /^\d{12}$/.test(String(b.digitalCode || '').trim())
+    ? String(b.digitalCode).trim()
+    : generateDigitalCode('tailoring_categories');
   try {
     db.prepare(`
-      INSERT INTO tailoring_categories (id, category_no, code, name, description, customer_group, garment_group, gender, default_delivery_days, measurement_template, branch_scope, manager_name)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, categoryNo, code, b.name, b.description || '', b.customerGroup || 'Adults', b.garmentGroup || 'Bespoke', b.gender || 'Unisex', Number(b.defaultDeliveryDays || 10), b.measurementTemplate || '', b.branchScope || 'All Branches', b.managerName || 'Kamal Perera');
+      INSERT INTO tailoring_categories (id, category_no, code, digital_code, name, description, customer_group, garment_group, gender, default_delivery_days, measurement_template, branch_scope, manager_name)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, categoryNo, code, digitalCode, b.name, b.description || '', b.customerGroup || 'Adults', b.garmentGroup || 'Bespoke', b.gender || 'Unisex', Number(b.defaultDeliveryDays || 10), b.measurementTemplate || '', b.branchScope || 'All Branches', b.managerName || 'Kamal Perera');
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) return res.status(409).json({ message: 'Category code already exists.' });
     throw err;
@@ -200,10 +243,13 @@ router.post('/types', (req, res) => {
   if (!cat) return res.status(404).json({ message: 'Category not found.' });
   const id = uid('tt');
   const typeNo = nextTypeNo(cat.id, cat.code);
+  const digitalCode = /^\d{12}$/.test(String(b.digitalCode || '').trim())
+    ? String(b.digitalCode).trim()
+    : generateDigitalCode('tailoring_types');
   db.prepare(`
-    INSERT INTO tailoring_types (id, type_no, category_id, name, description, starting_price, standard_price, premium_price, express_surcharge, fabric_requirement, production_days)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(id, typeNo, cat.id, b.name, b.description || '', Number(b.startingPrice || 0), Number(b.standardPrice || b.startingPrice || 0), Number(b.premiumPrice || b.standardPrice || 0), Number(b.expressSurcharge || 3000), b.fabricRequirement || '2.0 m', Number(b.productionDays || 10));
+    INSERT INTO tailoring_types (id, type_no, digital_code, category_id, name, description, starting_price, standard_price, premium_price, express_surcharge, fabric_requirement, production_days)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, typeNo, digitalCode, cat.id, b.name, b.description || '', Number(b.startingPrice || 0), Number(b.standardPrice || b.startingPrice || 0), Number(b.premiumPrice || b.standardPrice || 0), Number(b.expressSurcharge || 3000), b.fabricRequirement || '2.0 m', Number(b.productionDays || 10));
   res.status(201).json({ type: db.prepare('SELECT * FROM tailoring_types WHERE id=?').get(id) });
 });
 

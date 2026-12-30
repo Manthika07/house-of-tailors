@@ -2632,6 +2632,8 @@ const safeAlters = [
   "ALTER TABLE materials ADD COLUMN in_transit_qty REAL DEFAULT 0",
   "ALTER TABLE materials ADD COLUMN warehouse_id TEXT",
   "ALTER TABLE materials ADD COLUMN location_code TEXT",
+  "ALTER TABLE tailoring_categories ADD COLUMN digital_code TEXT",
+  "ALTER TABLE tailoring_types ADD COLUMN digital_code TEXT",
 ];
 for (const sql of safeAlters) {
   try {
