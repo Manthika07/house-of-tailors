@@ -1,20 +1,36 @@
+import {
+  Archive,
+  FolderOpen,
+  History,
+  Image,
+  Layers,
+  LayoutDashboard,
+  Palette,
+  PlusCircle,
+  Shirt,
+  Sparkles,
+  Star,
+  Tag,
+  User,
+} from 'lucide-react';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
+import '../membership/membership.css';
 
 export const DESIGN_NAV_ITEMS = [
-  { label: 'Catalogue Dashboard', path: '/designs/dashboard' },
-  { label: 'All Designs', path: '/designs' },
-  { label: 'Add New Design', path: '/designs/new' },
-  { label: 'For Him', path: '/designs/for-him' },
-  { label: 'For Her', path: '/designs/for-her' },
-  { label: 'Collections', path: '/designs/collections' },
-  { label: 'Categories', path: '/designs/categories' },
-  { label: 'Fabrics', path: '/designs/fabrics' },
-  { label: 'Colours', path: '/designs/colours' },
-  { label: 'Gallery', path: '/designs/gallery' },
-  { label: 'Featured', path: '/designs/featured' },
-  { label: 'History', path: '/designs/history' },
-  { label: 'Archived', path: '/designs/archived' },
+  { label: 'Catalogue Dashboard', path: '/designs/dashboard', icon: LayoutDashboard },
+  { label: 'All Designs', path: '/designs', icon: Shirt },
+  { label: 'Add New Design', path: '/designs/new', icon: PlusCircle },
+  { label: 'For Him', path: '/designs/for-him', icon: User },
+  { label: 'For Her', path: '/designs/for-her', icon: Sparkles },
+  { label: 'Collections', path: '/designs/collections', icon: FolderOpen },
+  { label: 'Categories', path: '/designs/categories', icon: Tag },
+  { label: 'Fabrics', path: '/designs/fabrics', icon: Layers },
+  { label: 'Colours', path: '/designs/colours', icon: Palette },
+  { label: 'Gallery', path: '/designs/gallery', icon: Image },
+  { label: 'Featured', path: '/designs/featured', icon: Star },
+  { label: 'History', path: '/designs/history', icon: History },
+  { label: 'Archived', path: '/designs/archived', icon: Archive },
 ];
 
 export default function DesignNav() {
@@ -24,14 +40,22 @@ export default function DesignNav() {
     return path === p;
   };
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {DESIGN_NAV_ITEMS.map((item) => (
-          <button key={item.path} type="button" className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`} onClick={() => navigate(item.path)}>
-            {item.label}
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {DESIGN_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.path}
+            type="button"
+            className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate(item.path)}
+          >
+            <Icon size={13} />
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
