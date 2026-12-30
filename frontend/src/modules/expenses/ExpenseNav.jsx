@@ -1,18 +1,31 @@
+import {
+  Archive,
+  BarChart3,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  History,
+  Layers,
+  LayoutDashboard,
+  Plus,
+  Receipt,
+} from 'lucide-react';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
 import '../pos/pos.css';
+import '../membership/membership.css';
 
 export const EXPENSE_NAV_ITEMS = [
-  { label: 'Dashboard', path: '/expenses/dashboard' },
-  { label: 'Expense List', path: '/expenses' },
-  { label: 'Add Expense', path: '/expenses/create' },
-  { label: 'Categories', path: '/expenses/categories' },
-  { label: 'Receipts', path: '/expenses/receipts' },
-  { label: 'Approvals', path: '/expenses/approvals' },
-  { label: 'Payments', path: '/expenses/payments' },
-  { label: 'Reports', path: '/expenses/reports' },
-  { label: 'History', path: '/expenses/history' },
-  { label: 'Archived', path: '/expenses/archived' },
+  { label: 'Dashboard', path: '/expenses/dashboard', icon: LayoutDashboard },
+  { label: 'Expense List', path: '/expenses', icon: FileText },
+  { label: 'Add Expense', path: '/expenses/create', icon: Plus },
+  { label: 'Categories', path: '/expenses/categories', icon: Layers },
+  { label: 'Receipts', path: '/expenses/receipts', icon: Receipt },
+  { label: 'Approvals', path: '/expenses/approvals', icon: CheckCircle2 },
+  { label: 'Payments', path: '/expenses/payments', icon: CreditCard },
+  { label: 'Reports', path: '/expenses/reports', icon: BarChart3 },
+  { label: 'History', path: '/expenses/history', icon: History },
+  { label: 'Archived', path: '/expenses/archived', icon: Archive },
 ];
 
 export default function ExpenseNav() {
@@ -25,14 +38,22 @@ export default function ExpenseNav() {
   };
 
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {EXPENSE_NAV_ITEMS.map((item) => (
-          <button key={item.path} type="button" className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`} onClick={() => navigate(item.path)}>
-            {item.label}
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {EXPENSE_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.path}
+            type="button"
+            className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate(item.path)}
+          >
+            <Icon size={13} />
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

@@ -1,26 +1,48 @@
+import {
+  BarChart3,
+  Bookmark,
+  CalendarClock,
+  CreditCard,
+  Download,
+  Factory,
+  GitCompare,
+  Layers,
+  LayoutDashboard,
+  Package,
+  PieChart,
+  Receipt,
+  ShoppingBag,
+  SlidersHorizontal,
+  TrendingUp,
+  Truck,
+  UserCheck,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useRouter } from '../../router';
 import '../orders/orders.css';
 import '../pos/pos.css';
+import '../membership/membership.css';
 
 export const REPORTS_NAV_ITEMS = [
-  { label: 'Dashboard', path: '/reports/dashboard' },
-  { label: 'All 20 Reports', path: '/reports' },
-  { label: 'Sales', path: '/reports/sales' },
-  { label: 'Profit & Loss', path: '/reports/profit-loss' },
-  { label: 'Production', path: '/reports/production' },
-  { label: 'Inventory', path: '/reports/inventory' },
-  { label: 'Customers', path: '/reports/customers' },
-  { label: 'Orders', path: '/reports/orders' },
-  { label: 'Expenses', path: '/reports/expenses' },
-  { label: 'Payments', path: '/reports/payments' },
-  { label: 'Delivery', path: '/reports/delivery' },
-  { label: 'Employees', path: '/reports/employees' },
-  { label: 'Custom Builder', path: '/reports/custom' },
-  { label: 'Comparison', path: '/reports/comparison' },
-  { label: 'Financial Summary', path: '/reports/financial-summary' },
-  { label: 'Saved', path: '/reports/saved' },
-  { label: 'Scheduled', path: '/reports/scheduled' },
-  { label: 'Exports', path: '/reports/exports' },
+  { label: 'Dashboard', path: '/reports/dashboard', icon: LayoutDashboard },
+  { label: 'All 20 Reports', path: '/reports', icon: Layers },
+  { label: 'Sales', path: '/reports/sales', icon: TrendingUp },
+  { label: 'Profit & Loss', path: '/reports/profit-loss', icon: PieChart },
+  { label: 'Production', path: '/reports/production', icon: Factory },
+  { label: 'Inventory', path: '/reports/inventory', icon: Package },
+  { label: 'Customers', path: '/reports/customers', icon: Users },
+  { label: 'Orders', path: '/reports/orders', icon: ShoppingBag },
+  { label: 'Expenses', path: '/reports/expenses', icon: Wallet },
+  { label: 'Payments', path: '/reports/payments', icon: CreditCard },
+  { label: 'Delivery', path: '/reports/delivery', icon: Truck },
+  { label: 'Employees', path: '/reports/employees', icon: UserCheck },
+  { label: 'Custom Builder', path: '/reports/custom', icon: SlidersHorizontal },
+  { label: 'Comparison', path: '/reports/comparison', icon: GitCompare },
+  { label: 'Financial Summary', path: '/reports/financial-summary', icon: Receipt },
+  { label: 'Saved', path: '/reports/saved', icon: Bookmark },
+  { label: 'Scheduled', path: '/reports/scheduled', icon: CalendarClock },
+  { label: 'Exports', path: '/reports/exports', icon: Download },
 ];
 
 export default function ReportsNav() {
@@ -31,14 +53,22 @@ export default function ReportsNav() {
   };
 
   return (
-    <div className="om-nav-wrap no-print">
-      <div className="om-nav-primary">
-        {REPORTS_NAV_ITEMS.map((item) => (
-          <button key={item.path} type="button" className={`om-nav-tab ${isActive(item.path) ? 'active' : ''}`} onClick={() => navigate(item.path)}>
-            {item.label}
+    <div className="mbd-tab-bar no-print" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: '0.2rem' }}>
+      {REPORTS_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.path}
+            type="button"
+            className={`mbd-tab ${isActive(item.path) ? 'active' : ''}`}
+            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+            onClick={() => navigate(item.path)}
+          >
+            <Icon size={13} />
+            <span>{item.label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
