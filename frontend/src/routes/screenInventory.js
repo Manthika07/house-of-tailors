@@ -25,6 +25,13 @@ export const MODULE_SCREENS = [
       { title: 'Edit Order', path: '/orders/:id/edit' },
       { title: 'Order Invoice', path: '/orders/:id/invoice' },
       { title: 'Order Print View', path: '/orders/:id/print' },
+      { title: 'Category Dashboard', path: '/orders/categories/dashboard' },
+      { title: 'All Tailoring Categories', path: '/orders/categories' },
+      { title: 'Create Tailoring Category', path: '/orders/categories/create' },
+      { title: 'Tailoring Types', path: '/orders/tailoring-types' },
+      { title: 'Service Catalogue & Calculator', path: '/orders/service-catalogue' },
+      { title: 'Price Lists', path: '/orders/price-lists' },
+      { title: 'Custom Pricing Rules', path: '/orders/custom-pricing' },
     ],
   },
   {

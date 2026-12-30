@@ -25,6 +25,7 @@ import membershipCardsRoutes from './routes/membershipCards.js';
 import posPaymentsRoutes from './routes/posPayments.js';
 import wmsRoutes from './routes/wms.js';
 import smartStockRoutes from './routes/smartStock.js';
+import serviceCatalogueRoutes from './routes/serviceCatalogue.js';
 import apiRoutes from './routes/api.js';
 
 const app = express();
@@ -67,6 +68,7 @@ app.use('/api/membership-cards', membershipCardsRoutes);
 app.use('/api/pos-payments', posPaymentsRoutes);
 app.use('/api/wms', wmsRoutes);
 app.use('/api/smart-stock', smartStockRoutes);
+app.use('/api/service-catalogue', serviceCatalogueRoutes);
 app.use('/api/engagement', membershipRoutes);
 app.use('/api', apiRoutes);
 

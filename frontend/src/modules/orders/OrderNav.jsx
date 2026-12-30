@@ -8,6 +8,7 @@ export const ORDER_NAV_ITEMS = [
   { label: 'Due & Overdue', path: '/orders/due' },
   { label: 'Order History', path: '/orders/history' },
   { label: 'Archived Orders', path: '/orders/archived' },
+  { label: '★ Categories & Pricing', path: '/orders/categories/dashboard' },
 ];
 
 export const ORDER_STATUS_FILTERS = [

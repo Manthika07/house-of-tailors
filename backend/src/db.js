@@ -1960,6 +1960,75 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== CENTRAL TAILORING CATEGORY & SERVICE CATALOGUE ====================
+  CREATE TABLE IF NOT EXISTS tailoring_categories (
+    id TEXT PRIMARY KEY,
+    category_no TEXT UNIQUE NOT NULL,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    customer_group TEXT DEFAULT 'Adults',
+    garment_group TEXT DEFAULT 'Bespoke',
+    gender TEXT DEFAULT 'Men',
+    default_pricing_method TEXT DEFAULT 'Tiered Fixed',
+    default_delivery_days INTEGER DEFAULT 10,
+    measurement_template TEXT,
+    branch_scope TEXT DEFAULT 'All Branches',
+    manager_name TEXT DEFAULT 'Kamal Perera',
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS tailoring_types (
+    id TEXT PRIMARY KEY,
+    type_no TEXT UNIQUE NOT NULL,
+    category_id TEXT NOT NULL REFERENCES tailoring_categories(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT,
+    starting_price REAL NOT NULL DEFAULT 0,
+    standard_price REAL NOT NULL DEFAULT 0,
+    premium_price REAL NOT NULL DEFAULT 0,
+    express_surcharge REAL NOT NULL DEFAULT 3000,
+    fabric_requirement TEXT DEFAULT '2.5 m',
+    measurement_template TEXT,
+    production_days INTEGER DEFAULT 10,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS tailoring_price_lists (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    list_type TEXT NOT NULL DEFAULT 'Standard',
+    adjustment_pct REAL NOT NULL DEFAULT 0,
+    effective_from TEXT,
+    effective_to TEXT,
+    branch_name TEXT DEFAULT 'All Branches',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS tailoring_pricing_rules (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    component_type TEXT NOT NULL DEFAULT 'Customisation',
+    charge_lkr REAL NOT NULL DEFAULT 0,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS tailoring_price_history (
+    id TEXT PRIMARY KEY,
+    type_id TEXT NOT NULL REFERENCES tailoring_types(id) ON DELETE CASCADE,
+    type_no TEXT NOT NULL,
+    old_standard REAL NOT NULL,
+    new_standard REAL NOT NULL,
+    reason TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),

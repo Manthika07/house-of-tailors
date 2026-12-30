@@ -15,6 +15,16 @@ import {
   OrderHistoryScreen,
   OrderTrackingScreen,
 } from './modules/orders/OrderWorkflowScreens';
+import {
+  AllCategoriesScreen,
+  CategoryDashboardScreen,
+  CategoryDetailScreen,
+  CreateCategoryScreen,
+  CustomPricingRulesScreen,
+  PriceListsScreen,
+  ServiceCatalogueScreen,
+  TailoringTypesScreen,
+} from './modules/orders/ServiceCatalogueScreens';
 import CustomerDashboardScreen from './modules/customers/CustomerDashboardScreen';
 import AllCustomersScreen from './modules/customers/AllCustomersScreen';
 import CustomerDirectoryScreen from './modules/customers/CustomerDirectoryScreen';
@@ -303,6 +313,16 @@ function AppRoutes({ user }) {
   if (path === '/orders/overdue') return <DueOrdersScreen overdueOnly />;
   if (path === '/orders/history') return <OrderHistoryScreen />;
   if (path === '/orders/archived') return <ArchivedOrdersScreen />;
+  // Tailoring Order Categories & Service Catalogue
+  if (path === '/orders/categories/dashboard' || path === '/orders/categories/reports') return <CategoryDashboardScreen />;
+  if (path === '/orders/categories') return <AllCategoriesScreen />;
+  if (path === '/orders/categories/create') return <CreateCategoryScreen />;
+  m = matchPath('/orders/categories/:id', path);
+  if (m) return <CategoryDetailScreen categoryId={m.id} />;
+  if (path === '/orders/tailoring-types') return <TailoringTypesScreen />;
+  if (path === '/orders/service-catalogue') return <ServiceCatalogueScreen />;
+  if (path === '/orders/category-pricing' || path === '/orders/price-lists') return <PriceListsScreen />;
+  if (path === '/orders/custom-pricing') return <CustomPricingRulesScreen />;
   if (path === '/orders/draft') return <AllOrdersScreen initialStatus="Draft" />;
   if (path === '/orders/pending') return <AllOrdersScreen initialStatus="Pending" />;
   if (path === '/orders/confirmed') return <AllOrdersScreen initialStatus="Confirmed" />;
