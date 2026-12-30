@@ -166,6 +166,45 @@ import {
   LoyaltyTransactionsScreen,
 } from './modules/growth/LoyaltyScreens';
 import {
+  PromoAnalyticsScreen,
+  PromoApprovalsScreen,
+  PromoAudiencesScreen,
+  PromoCalendarScreen,
+  PromoCouponsScreen,
+  PromoDiscountRulesScreen,
+  PromoExperimentsScreen,
+  PromoFilteredTypeScreen,
+  PromoHistoryScreen,
+} from './modules/growth/PromotionsAdvancedScreens';
+import {
+  LoyaltyAdjustmentsScreen,
+  LoyaltyAnalyticsScreen,
+  LoyaltyCampaignsScreen,
+  LoyaltyEarnRulesScreen,
+  LoyaltyExpiryScreen,
+  LoyaltyRedeemRulesScreen,
+  LoyaltySegmentsScreen,
+} from './modules/growth/LoyaltyAdvancedScreens';
+import {
+  MembershipDashboardScreen,
+  MembershipMemberProfileScreen,
+  MembershipMembersScreen,
+  MembershipRegisterScreen,
+} from './modules/membership/MembershipScreens';
+import {
+  MembershipAnalyticsScreen,
+  MembershipApplicationsScreen,
+  MembershipBenefitsScreen,
+  MembershipCardsScreen,
+  MembershipExpiryScreen,
+  MembershipHistoryScreen,
+  MembershipPaymentsScreen,
+  MembershipPlanChangeScreen,
+  MembershipPlansScreen,
+  MembershipRenewalsScreen,
+  MembershipTiersScreen,
+} from './modules/membership/MembershipOpsScreens';
+import {
   SupportCreateTicketScreen,
   SupportDashboardScreen,
   SupportKnowledgeBaseScreen,
@@ -534,26 +573,68 @@ function AppRoutes({ user }) {
   if (path === '/settings/notifications') return <NotificationsSettingsScreen />;
   if (path === '/settings/system') return <SystemConfigScreen />;
 
-  // Promotion Campaigns (Advanced POS Add-on)
-  if (path === '/promotions/dashboard' || path === '/promotions/analytics') return <PromotionsDashboardScreen />;
+  // Promotion Campaigns (Complete 19-Route Module)
+  if (path === '/promotions/dashboard') return <PromotionsDashboardScreen />;
   if (path === '/promotions') return <PromotionsListScreen />;
   if (path === '/promotions/create' || path === '/promotions/new') return <PromotionFormScreen />;
   if (path === '/promotions/active') return <PromotionsListScreen statusFilter="Active" />;
   if (path === '/promotions/scheduled') return <PromotionsListScreen statusFilter="Scheduled" />;
+  if (path === '/promotions/drafts') return <PromotionsListScreen statusFilter="Draft" />;
   if (path === '/promotions/expired') return <PromotionsListScreen statusFilter="Expired" />;
+  if (path === '/promotions/coupons') return <PromoCouponsScreen />;
+  if (path === '/promotions/discount-rules') return <PromoDiscountRulesScreen />;
+  if (path === '/promotions/bundles') return <PromoFilteredTypeScreen typeMatch="bundle" title="Bundle & Package Offers" subtitle="Multi-garment bespoke & wedding suite bundles" />;
+  if (path === '/promotions/seasonal') return <PromoFilteredTypeScreen typeMatch="season" title="Seasonal Promotions" subtitle="Avurudu, Christmas, New Year & festive tailoring offers" />;
+  if (path === '/promotions/audiences') return <PromoAudiencesScreen />;
+  if (path === '/promotions/calendar') return <PromoCalendarScreen />;
+  if (path === '/promotions/approvals') return <PromoApprovalsScreen />;
+  if (path === '/promotions/analytics') return <PromoAnalyticsScreen />;
+  if (path === '/promotions/experiments') return <PromoExperimentsScreen />;
+  if (path === '/promotions/history') return <PromoHistoryScreen />;
   m = matchPath('/promotions/:id/edit', path);
   if (m) return <PromotionFormScreen campaignId={m.id} />;
   m = matchPath('/promotions/:id', path);
   if (m) return <PromotionDetailScreen campaignId={m.id} />;
 
-  // Customer Loyalty & Discounts (Advanced POS Add-on)
-  if (path === '/loyalty/dashboard' || path === '/loyalty/analytics') return <LoyaltyDashboardScreen />;
+  // Customer Loyalty & Discounts (Complete 17-Route Module)
+  if (path === '/loyalty/dashboard') return <LoyaltyDashboardScreen />;
   if (path === '/loyalty/members') return <LoyaltyMembersScreen />;
   m = matchPath('/loyalty/members/:customerId', path);
   if (m) return <LoyaltyMemberDetailScreen customerId={m.customerId} />;
   if (path === '/loyalty/tiers' || path === '/loyalty/discounts') return <LoyaltyTiersScreen />;
-  if (path === '/loyalty/points' || path === '/loyalty/transactions') return <LoyaltyTransactionsScreen />;
+  if (path === '/loyalty/points' || path === '/loyalty/transactions' || path === '/loyalty/history') return <LoyaltyTransactionsScreen />;
+  if (path === '/loyalty/earn-rules') return <LoyaltyEarnRulesScreen />;
+  if (path === '/loyalty/redeem-rules') return <LoyaltyRedeemRulesScreen />;
   if (path === '/loyalty/rewards') return <LoyaltyRewardsScreen />;
+  if (path === '/loyalty/reward-campaigns') return <LoyaltyCampaignsScreen kind="Reward Campaign" title="Reward Campaigns" subtitle="Special limited-time reward drops for loyalty members" />;
+  if (path === '/loyalty/bonus-points') return <LoyaltyCampaignsScreen kind="Bonus Points" title="Bonus Points Campaigns" subtitle="Double and triple points events" />;
+  if (path === '/loyalty/birthday-rewards') return <LoyaltyCampaignsScreen kind="Birthday" title="Birthday Rewards" subtitle="Automated birthday month bonus point campaigns" />;
+  if (path === '/loyalty/anniversary-rewards') return <LoyaltyCampaignsScreen kind="Anniversary" title="Anniversary Rewards" subtitle="Customer tailoring anniversary thank-you offers" />;
+  if (path === '/loyalty/expiry') return <LoyaltyExpiryScreen />;
+  if (path === '/loyalty/adjustments') return <LoyaltyAdjustmentsScreen />;
+  if (path === '/loyalty/segments') return <LoyaltySegmentsScreen />;
+  if (path === '/loyalty/analytics') return <LoyaltyAnalyticsScreen />;
+
+  // Membership Management (Complete 18-Route Module)
+  if (path === '/membership' || path === '/membership/dashboard') return <MembershipDashboardScreen />;
+  if (path === '/membership/members') return <MembershipMembersScreen />;
+  if (path === '/membership/register') return <MembershipRegisterScreen />;
+  m = matchPath('/membership/members/:id', path);
+  if (m) return <MembershipMemberProfileScreen memberId={m.id} />;
+  if (path === '/membership/plans') return <MembershipPlansScreen />;
+  if (path === '/membership/tiers') return <MembershipTiersScreen />;
+  if (path === '/membership/benefits') return <MembershipBenefitsScreen />;
+  if (path === '/membership/cards') return <MembershipCardsScreen />;
+  if (path === '/membership/applications') return <MembershipApplicationsScreen />;
+  if (path === '/membership/renewals') return <MembershipRenewalsScreen />;
+  if (path === '/membership/upgrades') return <MembershipPlanChangeScreen mode="upgrade" />;
+  if (path === '/membership/downgrades') return <MembershipPlanChangeScreen mode="downgrade" />;
+  if (path === '/membership/expiry') return <MembershipExpiryScreen />;
+  if (path === '/membership/payments') return <MembershipPaymentsScreen />;
+  if (path === '/membership/approvals') return <MembershipApplicationsScreen title="Membership Approvals" />;
+  if (path === '/membership/analytics') return <MembershipAnalyticsScreen />;
+  if (path === '/membership/history') return <MembershipHistoryScreen />;
+  if (path === '/membership/inactive') return <MembershipMembersScreen statusFilter="inactive" title="Cancelled & Suspended Members" />;
 
   // Customer Support Centre (Advanced POS Add-on)
   if (path === '/support/dashboard') return <SupportDashboardScreen />;

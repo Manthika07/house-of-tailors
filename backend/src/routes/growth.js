@@ -86,6 +86,70 @@ function seedGrowthModules() {
       ];
       for (const [id, code, title, cat, content] of arts) ins.run(id, code, title, cat, content);
     }
+
+    // 4. Advanced Promotions seeds
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM promotion_coupons').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO promotion_coupons (id, code, campaign_id, discount_type, discount_value, min_purchase, max_discount, usage_limit, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('cpn_1', 'HOTNY10', 'prm_ny27', 'Percentage', 10, 10000, 10000, 200, '2027-01-31');
+      ins.run('cpn_2', 'TAILOR1500', 'prm_loyal', 'Fixed', 1500, 20000, 1500, 100, '2027-03-31');
+      ins.run('cpn_3', 'AVURUDU27', null, 'Percentage', 12, 12000, 8000, 300, '2027-04-30');
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM promotion_rules').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO promotion_rules (id, code, name, rule_type, condition_text, discount_type, discount_value, min_purchase, max_discount, priority, is_stackable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('prul_1', 'DR-SUIT2', 'Two-Suit Bundle Savings', 'Bundle Discount', 'Order 2+ formal suits', 'Percentage', 10, 60000, 15000, 1, 0);
+      ins.run('prul_2', 'DR-FIRST', 'First-Purchase Welcome', 'First Purchase', 'New customer first bespoke order', 'Fixed', 2000, 15000, 2000, 2, 0);
+      ins.run('prul_3', 'DR-SHIRT3', 'Buy 2 Shirts Get 1 50% Off', 'Buy X Get Y', '3+ linen/casual shirts in cart', 'Percentage', 15, 18000, 6000, 3, 1);
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM promotion_audiences').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO promotion_audiences (id, code, name, description, criteria_summary, min_orders, min_spend, target_tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('aud_1', 'AUD-VIP', 'High-Value Bespoke Clients', 'Clients spending over LKR 50,000 lifetime', 'Spend ≥ LKR 50,000 or Gold/Platinum/VIP tier', 2, 50000, 'Gold+');
+      ins.run('aud_2', 'AUD-NEW', 'First-Time Customers', 'Newly registered customers without completed order', 'Orders = 0', 0, 0, 'Any');
+      ins.run('aud_3', 'AUD-WIN', 'Dormant Customers (90d)', 'Clients with no recent order in 90 days', 'Last order > 90 days', 1, 0, 'Any');
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM promotion_experiments').get().cnt === 0) {
+      db.prepare(`
+        INSERT INTO promotion_experiments (id, code, name, campaign_a_id, campaign_b_id, metric, split_pct, variant_a_views, variant_a_conversions, variant_b_views, variant_b_conversions, winner)
+        VALUES ('exp_1', 'AB-NY27', '10% Off vs LKR 1,000 Fixed', 'prm_ny27', 'prm_loyal', 'Conversion Rate', 50, 140, 24, 138, 19, 'Variant A (Leading)')
+      `).run();
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM promotion_approvals').get().cnt === 0) {
+      db.prepare(`
+        INSERT INTO promotion_approvals (id, campaign_id, requested_by, decision, comments)
+        VALUES ('papp_1', 'prm_wed', 'Sinethyaa K.', 'Pending', 'Awaiting management sign-off for wedding season bundle budget')
+      `).run();
+    }
+
+    // 5. Advanced Loyalty seeds
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM loyalty_earn_rules').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO loyalty_earn_rules (id, code, name, rule_type, points_per_unit, spend_unit_lkr, tier_scope, garment_category, multiplier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('lern_1', 'ERN-BASE', 'Standard Spend Earning', 'Spend Ratio', 1, 100, 'All Tiers', 'All Products', 1.0);
+      ins.run('lern_2', 'ERN-SUIT', 'Formal Suit Bonus Multiplier', 'Category Bonus', 1, 100, 'All Tiers', 'Formal Suits', 1.5);
+      ins.run('lern_3', 'ERN-BDAY', 'Birthday Month Double Points', 'Birthday Bonus', 2, 100, 'All Tiers', 'All Products', 2.0);
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM loyalty_redeem_rules').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO loyalty_redeem_rules (id, code, name, redemption_type, points_value_lkr, min_points, max_points_per_invoice, max_pct_of_invoice) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('lrdm_1', 'RDM-INV', 'Invoice Discount Redemption', 'Invoice Discount', 5, 50, 1000, 20);
+      ins.run('lrdm_2', 'RDM-ALT', 'Alteration Service Credit', 'Free Alteration', 8, 150, 500, 100);
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM loyalty_campaigns').get().cnt === 0) {
+      const ins = db.prepare('INSERT INTO loyalty_campaigns (id, code, name, campaign_kind, multiplier, bonus_points, target_audience, start_date, end_date, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      ins.run('lcmp_1', 'LCP-DBL', 'January Double Points Event', 'Bonus Points', 2.0, 0, 'All Members', '2027-01-01', '2027-01-31', 'Earn 2× points on every bespoke suit order.');
+      ins.run('lcmp_2', 'LCP-RWD', 'New Year Suit Reward Drop', 'Reward Campaign', 1.0, 100, 'Gold & Platinum', '2026-12-20', '2027-01-31', 'Instant 100 bonus points for qualifying suits.');
+      ins.run('lcmp_3', 'LCP-BDY', 'Member Birthday Celebration', 'Birthday Reward', 2.0, 150, 'All Members', '2026-01-01', '2027-12-31', '150 bonus points on customer birthday month.');
+      ins.run('lcmp_4', 'LCP-ANN', 'Tailoring Anniversary Thank You', 'Anniversary Reward', 1.5, 200, 'Returning Members', '2026-01-01', '2027-12-31', '200 bonus points on 1st year membership anniversary.');
+    }
+
+    if (db.prepare('SELECT COUNT(*) AS cnt FROM loyalty_expiry_records').get().cnt === 0) {
+      const mem = db.prepare('SELECT * FROM loyalty_memberships WHERE points_balance > 0 LIMIT 2').all();
+      const ins = db.prepare('INSERT INTO loyalty_expiry_records (id, customer_id, points, expiry_date, status) VALUES (?, ?, ?, ?, ?)');
+      mem.forEach((m, idx) => ins.run(uid('lexp'), m.customer_id, Math.min(50, m.points_balance), idx === 0 ? '2027-01-31' : '2027-06-30', 'Upcoming'));
+    }
   } catch (err) {
     console.warn('Growth modules seed warning:', err.message);
   }
@@ -155,6 +219,105 @@ router.put('/promotions/:id', (req, res) => {
   db.prepare('UPDATE promotion_campaigns SET name=?, description=?, discount_value=?, min_purchase=?, max_discount=?, start_date=?, end_date=?, status=? WHERE id=?')
     .run(b.name ?? ex.name, b.description ?? ex.description, Number(b.discountValue ?? ex.discount_value), Number(b.minPurchase ?? ex.min_purchase), Number(b.maxDiscount ?? ex.max_discount), b.startDate ?? ex.start_date, b.endDate ?? ex.end_date, b.status ?? ex.status, ex.id);
   res.json({ campaign: db.prepare('SELECT * FROM promotion_campaigns WHERE id = ?').get(ex.id) });
+});
+
+// Extended Promotion Endpoints
+router.get('/promotions-ext/coupons', (_req, res) => {
+  res.json({ coupons: db.prepare('SELECT pc.*, c.name AS campaign_name FROM promotion_coupons pc LEFT JOIN promotion_campaigns c ON c.id = pc.campaign_id ORDER BY pc.created_at DESC').all() });
+});
+
+router.post('/promotions-ext/coupons', (req, res) => {
+  const b = req.body || {};
+  if (!b.code) return res.status(400).json({ message: 'Coupon code is required.' });
+  const id = uid('cpn');
+  try {
+    db.prepare('INSERT INTO promotion_coupons (id, code, campaign_id, discount_type, discount_value, min_purchase, max_discount, usage_limit, per_customer_limit, expires_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, String(b.code).trim().toUpperCase(), b.campaignId || null, b.discountType || 'Percentage', Number(b.discountValue || 0), Number(b.minPurchase || 0), Number(b.maxDiscount || 0), Number(b.usageLimit || 0), Number(b.perCustomerLimit || 1), b.expiresAt || null, b.status || 'Active');
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE')) return res.status(409).json({ message: 'Coupon code already exists.' });
+    throw err;
+  }
+  res.status(201).json({ coupon: db.prepare('SELECT * FROM promotion_coupons WHERE id = ?').get(id) });
+});
+
+router.get('/promotions-ext/discount-rules', (_req, res) => {
+  res.json({ rules: db.prepare('SELECT * FROM promotion_rules ORDER BY priority ASC').all() });
+});
+
+router.post('/promotions-ext/discount-rules', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name) return res.status(400).json({ message: 'Rule code and name required.' });
+  const id = uid('prul');
+  db.prepare('INSERT INTO promotion_rules (id, code, name, rule_type, condition_text, discount_type, discount_value, min_purchase, max_discount, priority, is_stackable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.ruleType || 'Cart Threshold', b.conditionText || '', b.discountType || 'Percentage', Number(b.discountValue || 0), Number(b.minPurchase || 0), Number(b.maxDiscount || 0), Number(b.priority || 10), b.isStackable ? 1 : 0);
+  res.status(201).json({ rule: db.prepare('SELECT * FROM promotion_rules WHERE id = ?').get(id) });
+});
+
+router.get('/promotions-ext/audiences', (_req, res) => {
+  res.json({ audiences: db.prepare('SELECT * FROM promotion_audiences ORDER BY created_at DESC').all() });
+});
+
+router.post('/promotions-ext/audiences', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name) return res.status(400).json({ message: 'Audience code and name required.' });
+  const id = uid('aud');
+  db.prepare('INSERT INTO promotion_audiences (id, code, name, description, criteria_summary, min_orders, min_spend, target_tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.description || '', b.criteriaSummary || '', Number(b.minOrders || 0), Number(b.minSpend || 0), b.targetTier || 'Any');
+  res.status(201).json({ audience: db.prepare('SELECT * FROM promotion_audiences WHERE id = ?').get(id) });
+});
+
+router.get('/promotions-ext/approvals', (_req, res) => {
+  const approvals = db.prepare(`
+    SELECT a.*, c.name AS campaign_name, c.code AS campaign_code, c.discount_value, c.campaign_type, c.status AS campaign_status
+    FROM promotion_approvals a JOIN promotion_campaigns c ON c.id = a.campaign_id
+    ORDER BY a.created_at DESC
+  `).all();
+  res.json({ approvals });
+});
+
+router.put('/promotions-ext/approvals/:id', (req, res) => {
+  const { decision, comments = '' } = req.body || {};
+  if (!['Approved', 'Rejected'].includes(decision)) return res.status(400).json({ message: 'Decision must be Approved or Rejected.' });
+  const ap = db.prepare('SELECT * FROM promotion_approvals WHERE id = ?').get(req.params.id);
+  if (!ap) return res.status(404).json({ message: 'Approval request not found.' });
+  const actor = req.user.fullName || req.user.username;
+  db.prepare("UPDATE promotion_approvals SET decision=?, approver=?, comments=?, decided_at=datetime('now') WHERE id=?").run(decision, actor, comments, ap.id);
+  db.prepare('UPDATE promotion_campaigns SET approval_status=?, status=? WHERE id=?').run(decision, decision === 'Approved' ? 'Scheduled' : 'Draft', ap.campaign_id);
+  logAudit(actor, `Promotion ${decision}`, 'Promotions', `${ap.campaign_id}: ${comments}`);
+  res.json({ ok: true });
+});
+
+router.get('/promotions-ext/experiments', (_req, res) => {
+  const experiments = db.prepare(`
+    SELECT e.*, a.name AS variant_a_name, b.name AS variant_b_name
+    FROM promotion_experiments e
+    LEFT JOIN promotion_campaigns a ON a.id = e.campaign_a_id
+    LEFT JOIN promotion_campaigns b ON b.id = e.campaign_b_id
+    ORDER BY e.created_at DESC
+  `).all();
+  res.json({ experiments });
+});
+
+router.post('/promotions-ext/experiments', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name) return res.status(400).json({ message: 'Experiment code and name required.' });
+  const id = uid('exp');
+  db.prepare('INSERT INTO promotion_experiments (id, code, name, campaign_a_id, campaign_b_id, metric, split_pct) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.campaignAId || null, b.campaignBId || null, b.metric || 'Conversion Rate', Number(b.splitPct || 50));
+  res.status(201).json({ experiment: db.prepare('SELECT * FROM promotion_experiments WHERE id = ?').get(id) });
+});
+
+router.get('/promotions-ext/history', (_req, res) => {
+  const logs = db.prepare("SELECT * FROM audit_logs WHERE module = 'Promotions' ORDER BY id DESC LIMIT 100").all();
+  const redemptions = db.prepare('SELECT r.*, c.code, c.name FROM promotion_redemptions r LEFT JOIN promotion_campaigns c ON c.id = r.campaign_id ORDER BY r.redeemed_at DESC LIMIT 50').all();
+  res.json({ logs, redemptions });
+});
+
+router.get('/promotions-ext/analytics', (_req, res) => {
+  const campaigns = db.prepare('SELECT * FROM promotion_campaigns ORDER BY campaign_sales DESC').all();
+  const byStatus = db.prepare('SELECT status, COUNT(*) AS count, COALESCE(SUM(campaign_sales),0) AS sales, COALESCE(SUM(total_discount_given),0) AS discount FROM promotion_campaigns GROUP BY status').all();
+  const byType = db.prepare('SELECT campaign_type, COUNT(*) AS count, COALESCE(SUM(redemption_count),0) AS redemptions FROM promotion_campaigns GROUP BY campaign_type').all();
+  res.json({ campaigns, byStatus, byType });
 });
 
 // =========================================================================
@@ -255,6 +418,106 @@ router.get('/loyalty/transactions', (_req, res) => {
   res.json({ ledger });
 });
 
+// Extended Loyalty Endpoints
+router.get('/loyalty/earn-rules', (_req, res) => {
+  res.json({ rules: db.prepare('SELECT * FROM loyalty_earn_rules ORDER BY created_at DESC').all() });
+});
+
+router.post('/loyalty/earn-rules', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name) return res.status(400).json({ message: 'Code and name required.' });
+  const id = uid('lern');
+  db.prepare('INSERT INTO loyalty_earn_rules (id, code, name, rule_type, points_per_unit, spend_unit_lkr, tier_scope, garment_category, multiplier) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.ruleType || 'Spend Ratio', Number(b.pointsPerUnit || 1), Number(b.spendUnitLkr || 100), b.tierScope || 'All Tiers', b.garmentCategory || 'All Products', Number(b.multiplier || 1));
+  res.status(201).json({ rule: db.prepare('SELECT * FROM loyalty_earn_rules WHERE id = ?').get(id) });
+});
+
+router.get('/loyalty/redeem-rules', (_req, res) => {
+  res.json({ rules: db.prepare('SELECT * FROM loyalty_redeem_rules ORDER BY min_points ASC').all() });
+});
+
+router.post('/loyalty/redeem-rules', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name) return res.status(400).json({ message: 'Code and name required.' });
+  const id = uid('lrdm');
+  db.prepare('INSERT INTO loyalty_redeem_rules (id, code, name, redemption_type, points_value_lkr, min_points, max_points_per_invoice, max_pct_of_invoice) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.redemptionType || 'Invoice Discount', Number(b.pointsValueLkr || 5), Number(b.minPoints || 50), Number(b.maxPointsPerInvoice || 1000), Number(b.maxPctOfInvoice || 20));
+  res.status(201).json({ rule: db.prepare('SELECT * FROM loyalty_redeem_rules WHERE id = ?').get(id) });
+});
+
+router.get('/loyalty/campaigns', (req, res) => {
+  const { kind = '' } = req.query;
+  const rows = db.prepare('SELECT * FROM loyalty_campaigns ORDER BY created_at DESC').all();
+  res.json({ campaigns: kind ? rows.filter((r) => r.campaign_kind.toLowerCase().includes(kind.toLowerCase())) : rows });
+});
+
+router.post('/loyalty/campaigns', (req, res) => {
+  const b = req.body || {};
+  if (!b.code || !b.name || !b.startDate || !b.endDate) return res.status(400).json({ message: 'Code, name, start and end dates required.' });
+  const id = uid('lcmp');
+  db.prepare('INSERT INTO loyalty_campaigns (id, code, name, campaign_kind, multiplier, bonus_points, target_audience, start_date, end_date, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, String(b.code).toUpperCase(), b.name, b.campaignKind || 'Bonus Points', Number(b.multiplier || 1), Number(b.bonusPoints || 0), b.targetAudience || 'All Members', b.startDate, b.endDate, b.description || '');
+  res.status(201).json({ campaign: db.prepare('SELECT * FROM loyalty_campaigns WHERE id = ?').get(id) });
+});
+
+router.post('/loyalty/redeem', (req, res) => {
+  const { customerId, rewardId, invoiceId = null } = req.body || {};
+  if (!customerId || !rewardId) return res.status(400).json({ message: 'Customer and reward are required.' });
+  const mem = db.prepare('SELECT * FROM loyalty_memberships WHERE customer_id = ?').get(customerId);
+  const rwd = db.prepare('SELECT * FROM loyalty_rewards WHERE id = ?').get(rewardId);
+  if (!mem || !rwd) return res.status(404).json({ message: 'Member or reward not found.' });
+  if (Number(mem.points_balance) < Number(rwd.points_required)) {
+    return res.status(400).json({ message: `Insufficient points. Need ${rwd.points_required}, available ${mem.points_balance}.` });
+  }
+  const nextBal = Number(mem.points_balance) - Number(rwd.points_required);
+  const rNo = getNextNo('LY-RDM-', 'loyalty_redemptions', 'redemption_no', 100);
+  const actor = req.user.fullName || req.user.username;
+  db.prepare('INSERT INTO loyalty_redemptions (id, redemption_no, customer_id, reward_id, invoice_id, points_spent, value_lkr, processed_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('lred'), rNo, customerId, rewardId, invoiceId, rwd.points_required, rwd.value_lkr, actor);
+  db.prepare('INSERT INTO loyalty_points_ledger (id, customer_id, tx_type, points, balance_after, reason, actor) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(uid('lpt'), customerId, 'Reward Redemption', -rwd.points_required, nextBal, `${rwd.name} (${rNo})`, actor);
+  db.prepare('UPDATE loyalty_memberships SET points_balance=?, lifetime_redeemed=lifetime_redeemed+? WHERE customer_id=?').run(nextBal, rwd.points_required, customerId);
+  db.prepare('UPDATE loyalty_rewards SET redeemed_count=redeemed_count+1 WHERE id=?').run(rewardId);
+  db.prepare('UPDATE customers SET loyalty_points=? WHERE id=?').run(nextBal, customerId);
+  res.status(201).json({ redemptionNo: rNo, balance: nextBal });
+});
+
+router.get('/loyalty/expiry', (_req, res) => {
+  const records = db.prepare(`
+    SELECT e.*, c.full_name, c.customer_code, c.phone
+    FROM loyalty_expiry_records e JOIN customers c ON c.id = e.customer_id
+    ORDER BY e.expiry_date ASC
+  `).all();
+  res.json({ records });
+});
+
+router.get('/loyalty/segments', (_req, res) => {
+  const members = db.prepare(`
+    SELECT m.*, c.full_name, t.name AS tier_name
+    FROM loyalty_memberships m
+    JOIN customers c ON c.id = m.customer_id
+    LEFT JOIN loyalty_tiers t ON t.id = m.tier_id
+  `).all();
+  const segments = [
+    { name: 'Champions (200+ pts)', count: members.filter((m) => m.points_balance >= 200).length, action: 'Offer VIP invitations & early access' },
+    { name: 'Growing Regulars (50–199 pts)', count: members.filter((m) => m.points_balance >= 50 && m.points_balance < 200).length, action: 'Trigger double-points upgrade nudge' },
+    { name: 'New / Low Balance (<50 pts)', count: members.filter((m) => m.points_balance < 50).length, action: 'Send first-redemption reminder' },
+  ];
+  res.json({ segments, totalMembers: members.length });
+});
+
+router.get('/loyalty/analytics', (_req, res) => {
+  const byTier = db.prepare(`
+    SELECT COALESCE(t.name,'Unassigned') AS tier_name, COUNT(m.id) AS members,
+           COALESCE(SUM(m.points_balance),0) AS balance, COALESCE(SUM(m.lifetime_earned),0) AS earned,
+           COALESCE(SUM(m.lifetime_redeemed),0) AS redeemed
+    FROM loyalty_memberships m LEFT JOIN loyalty_tiers t ON t.id = m.tier_id
+    GROUP BY t.id
+  `).all();
+  const redemptions = db.prepare('SELECT * FROM loyalty_redemptions ORDER BY redeemed_at DESC LIMIT 30').all();
+  res.json({ byTier, redemptions });
+});
+
 // =========================================================================
 // 3. CUSTOMER SUPPORT CENTRE
 // =========================================================================
@@ -340,7 +603,16 @@ router.get('/pos-context/:customerId', (req, res) => {
   `).get(req.params.customerId) || null;
   const openTickets = db.prepare("SELECT id, ticket_no, subject, priority, status FROM support_tickets WHERE customer_id = ? AND status NOT IN ('Closed','Resolved')").all(req.params.customerId);
   const rewards = db.prepare("SELECT * FROM loyalty_rewards WHERE status = 'Active' ORDER BY points_required ASC").all();
-  res.json({ activePromos, member, openTickets, rewards });
+  const membership = db.prepare(`
+    SELECT m.*, t.name AS tier_name, t.discount_pct, t.points_multiplier, t.free_alterations_per_year,
+           t.doorstep_delivery_perk, t.card_theme, p.name AS plan_name
+    FROM membership_accounts m
+    LEFT JOIN membership_tiers t ON t.id = m.tier_id
+    LEFT JOIN membership_plans p ON p.id = m.plan_id
+    WHERE m.customer_id = ? AND m.status = 'Active' AND m.end_date >= ?
+    LIMIT 1
+  `).get(req.params.customerId, today) || null;
+  res.json({ activePromos, member, membership, openTickets, rewards });
 });
 
 export default router;

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Award,
   BarChart3,
   Bell,
   Calendar,
@@ -7,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   CreditCard,
+  Crown,
   DollarSign,
   Factory,
   Home,
@@ -21,6 +23,7 @@ import {
   Settings,
   Shirt,
   Store,
+  Tag,
   Truck,
   UserCog,
   Users,
@@ -47,6 +50,10 @@ const SIDEBAR_MODULES = [
   { label: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
   { label: 'Appointments', path: '/appointments', icon: Calendar },
   { label: 'Settings', path: '/settings', icon: Settings },
+  { section: 'CUSTOMER GROWTH & RETENTION' },
+  { label: 'Promotions', path: '/promotions', icon: Tag },
+  { label: 'Loyalty', path: '/loyalty', icon: Award },
+  { label: 'Membership', path: '/membership', icon: Crown },
 ];
 
 export default function LayoutShell({ user, onLogout, children }) {
@@ -75,7 +82,7 @@ export default function LayoutShell({ user, onLogout, children }) {
 
   const activeModule = useMemo(() => {
     if (path === '/' || path.startsWith('/dashboard') || path === '/screens') return '/dashboard';
-    const found = SIDEBAR_MODULES.find((m) => m.path !== '/dashboard' && path.startsWith(m.path));
+    const found = SIDEBAR_MODULES.find((m) => m.path && m.path !== '/dashboard' && path.startsWith(m.path));
     return found ? found.path : '/dashboard';
   }, [path]);
 
@@ -98,7 +105,25 @@ export default function LayoutShell({ user, onLogout, children }) {
         </div>
 
         <nav className="hot-nav-scroll" aria-label="Primary modules">
-          {SIDEBAR_MODULES.map((mod) => {
+          {SIDEBAR_MODULES.map((mod, idx) => {
+            if (mod.section) {
+              return (
+                <div
+                  key={`sec-${idx}`}
+                  style={{
+                    fontSize: '0.6rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.1em',
+                    color: '#C49A3A',
+                    padding: '0.8rem 0.9rem 0.3rem',
+                    marginTop: '0.35rem',
+                    borderTop: '1px solid #2A2823',
+                  }}
+                >
+                  {collapsed ? '•••' : mod.section}
+                </div>
+              );
+            }
             const Icon = mod.icon;
             const isActive = activeModule === mod.path;
             return (
@@ -106,7 +131,7 @@ export default function LayoutShell({ user, onLogout, children }) {
                 key={mod.path}
                 type="button"
                 className={`hot-nav-btn ${isActive ? 'active' : ''}`}
-                onClick={() => navigate(mod.path)}
+                onClick={() => navigate(mod.path === '/promotions' ? '/promotions/dashboard' : mod.path === '/loyalty' ? '/loyalty/dashboard' : mod.path === '/membership' ? '/membership/dashboard' : mod.path)}
               >
                 <Icon size={17} strokeWidth={1.85} />
                 <span>{mod.label}</span>

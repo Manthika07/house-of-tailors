@@ -9,11 +9,21 @@ import '../pos/pos.css';
 const LOYAL_NAV = [
   { label: 'Dashboard', path: '/loyalty/dashboard' },
   { label: 'Members', path: '/loyalty/members' },
-  { label: 'Tiers', path: '/loyalty/tiers' },
-  { label: 'Points Ledger', path: '/loyalty/transactions' },
+  { label: 'Points', path: '/loyalty/points' },
+  { label: 'Earn Rules', path: '/loyalty/earn-rules' },
+  { label: 'Redeem Rules', path: '/loyalty/redeem-rules' },
   { label: 'Rewards', path: '/loyalty/rewards' },
+  { label: 'Reward Camps', path: '/loyalty/reward-campaigns' },
+  { label: 'Bonus Pts', path: '/loyalty/bonus-points' },
+  { label: 'Birthday', path: '/loyalty/birthday-rewards' },
+  { label: 'Anniversary', path: '/loyalty/anniversary-rewards' },
+  { label: 'Transactions', path: '/loyalty/transactions' },
+  { label: 'Expiry', path: '/loyalty/expiry' },
+  { label: 'Adjustments', path: '/loyalty/adjustments' },
+  { label: 'Segments', path: '/loyalty/segments' },
+  { label: 'Tiers', path: '/loyalty/tiers' },
   { label: 'Analytics', path: '/loyalty/analytics' },
-  { label: '← Back to POS', path: '/pos/terminal' },
+  { label: 'History', path: '/loyalty/history' },
 ];
 
 export function LoyaltyNav() {

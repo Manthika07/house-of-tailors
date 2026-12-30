@@ -9,12 +9,21 @@ import '../pos/pos.css';
 const PROMO_NAV = [
   { label: 'Dashboard', path: '/promotions/dashboard' },
   { label: 'All Campaigns', path: '/promotions' },
-  { label: 'Create Campaign', path: '/promotions/create' },
+  { label: 'Create', path: '/promotions/create' },
   { label: 'Active', path: '/promotions/active' },
   { label: 'Scheduled', path: '/promotions/scheduled' },
+  { label: 'Drafts', path: '/promotions/drafts' },
   { label: 'Expired', path: '/promotions/expired' },
+  { label: 'Coupons', path: '/promotions/coupons' },
+  { label: 'Discount Rules', path: '/promotions/discount-rules' },
+  { label: 'Bundles', path: '/promotions/bundles' },
+  { label: 'Seasonal', path: '/promotions/seasonal' },
+  { label: 'Audiences', path: '/promotions/audiences' },
+  { label: 'Calendar', path: '/promotions/calendar' },
+  { label: 'Approvals', path: '/promotions/approvals' },
+  { label: 'A/B Testing', path: '/promotions/experiments' },
   { label: 'Analytics', path: '/promotions/analytics' },
-  { label: '← Back to POS', path: '/pos/terminal' },
+  { label: 'History', path: '/promotions/history' },
 ];
 
 export function PromoNav() {

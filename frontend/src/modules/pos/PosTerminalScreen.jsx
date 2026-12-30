@@ -49,8 +49,11 @@ export default function PosTerminalScreen() {
   // Customer & Live Preview
   const [customerId, setCustomerId] = useState('');
   const [cusPreview, setCusPreview] = useState(null);
-  const [growthCtx, setGrowthCtx] = useState({ activePromos: [], member: null, openTickets: [], rewards: [] });
+  const [growthCtx, setGrowthCtx] = useState({ activePromos: [], member: null, membership: null, openTickets: [], rewards: [] });
   const [appliedPromo, setAppliedPromo] = useState(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [applyMemberPerk, setApplyMemberPerk] = useState(false);
+  const [evalResult, setEvalResult] = useState(null);
 
   // Cart & Pricing
   const [cart, setCart] = useState([]);
@@ -107,13 +110,15 @@ export default function PosTerminalScreen() {
   // Load live customer preview + growth context whenever customer changes
   useEffect(() => {
     setAppliedPromo(null);
+    setApplyMemberPerk(false);
+    setEvalResult(null);
     if (!customerId) {
       setCusPreview(null);
-      setGrowthCtx({ activePromos: [], member: null, openTickets: [], rewards: [] });
+      setGrowthCtx({ activePromos: [], member: null, membership: null, openTickets: [], rewards: [] });
       return;
     }
     api.get(`/api/pos/customer-preview/${customerId}`).then(setCusPreview).catch(() => setCusPreview(null));
-    api.get(`/api/growth/pos-context/${customerId}`).then(setGrowthCtx).catch(() => setGrowthCtx({ activePromos: [], member: null, openTickets: [], rewards: [] }));
+    api.get(`/api/growth/pos-context/${customerId}`).then(setGrowthCtx).catch(() => setGrowthCtx({ activePromos: [], member: null, membership: null, openTickets: [], rewards: [] }));
   }, [customerId]);
 
   // Keyboard shortcuts: F2 focus search, F8 hold sale, F9 checkout
@@ -255,7 +260,28 @@ export default function PosTerminalScreen() {
 
   function clearAppliedPromo() {
     setAppliedPromo(null);
+    setApplyMemberPerk(false);
+    setEvalResult(null);
     setManualDiscount('');
+  }
+
+  async function validateWithEngagementEngine() {
+    setErr('');
+    try {
+      const res = await api.post('/api/engagement/evaluate', {
+        customerId,
+        subtotal: cartSubtotal,
+        promoId: appliedPromo?.id || null,
+        couponCode: couponInput.trim(),
+        applyMembership: applyMemberPerk,
+      });
+      setEvalResult(res);
+      if (res.totalDiscount > 0) {
+        setDiscountRuleId('');
+        setManualDiscount(String(res.totalDiscount));
+        setMsg(`Engagement Engine validated ${formatLKR(res.totalDiscount)} total discount.`);
+      }
+    } catch (ex) { setErr(ex.message); }
   }
 
   async function holdSale() {
@@ -476,15 +502,44 @@ export default function PosTerminalScreen() {
             )}
             {customerId && (
               <div style={{ marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                {growthCtx.membership && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', background: '#171717', color: '#F4ECE0', border: '1px solid #C49A3A', borderRadius: 6, padding: '0.28rem 0.5rem' }}>
+                    <span>
+                      <strong style={{ color: '#C49A3A' }}>{growthCtx.membership.tier_name} Member</strong>
+                      {' • '}
+                      {growthCtx.membership.discount_pct}% perk
+                    </span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.67rem', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={applyMemberPerk} onChange={(e) => setApplyMemberPerk(e.target.checked)} />
+                        Apply
+                      </label>
+                      <button type="button" onClick={() => navigate(`/membership/members/${growthCtx.membership.id}`)} style={{ background: 'none', border: 0, color: '#C49A3A', fontWeight: 700, cursor: 'pointer', fontSize: '0.68rem', padding: 0 }}>Card</button>
+                    </div>
+                  </div>
+                )}
+
                 {growthCtx.member && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', background: '#FDF8EC', border: '1px solid #E8D5A3', borderRadius: 6, padding: '0.28rem 0.5rem' }}>
                     <span>
-                      <strong style={{ color: '#9B7520' }}>{growthCtx.member.tier_name || 'Member'}</strong>
+                      <strong style={{ color: '#9B7520' }}>Loyalty: {growthCtx.member.points_balance} pts</strong>
                       {' • '}
-                      {Number(growthCtx.member.discount_pct || 0)}% tier perk
-                      {growthCtx.rewards?.length > 0 && ` • ${growthCtx.rewards.filter((r) => growthCtx.member.points_balance >= r.points_required).length} reward(s)`}
+                      {growthCtx.rewards?.filter((r) => growthCtx.member.points_balance >= r.points_required).length || 0} reward(s)
                     </span>
                     <button type="button" onClick={() => navigate(`/loyalty/members/${customerId}`)} style={{ background: 'none', border: 0, color: '#9B7520', fontWeight: 700, cursor: 'pointer', fontSize: '0.7rem', padding: 0 }}>View</button>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <input value={couponInput} onChange={(e) => setCouponInput(e.target.value)} placeholder="Coupon (e.g. HOTNY10)" style={{ flex: 1, padding: '0.24rem 0.42rem', border: '1px solid #DDD8CE', borderRadius: 5, fontSize: '0.7rem' }} />
+                  <button type="button" onClick={validateWithEngagementEngine} disabled={cart.length === 0} style={{ padding: '0.24rem 0.5rem', borderRadius: 5, border: '1px solid #C49A3A', background: '#FAF3DF', color: '#8A6510', fontSize: '0.68rem', fontWeight: 700, cursor: cart.length > 0 ? 'pointer' : 'not-allowed' }}>
+                    Validate
+                  </button>
+                </div>
+
+                {evalResult?.warnings?.length > 0 && (
+                  <div style={{ fontSize: '0.67rem', color: '#B42318', background: '#FEF3F2', border: '1px solid #FECDCA', borderRadius: 5, padding: '0.24rem 0.45rem' }}>
+                    {evalResult.warnings.map((w, i) => <div key={i}>• {w}</div>)}
                   </div>
                 )}
 

@@ -1132,6 +1132,283 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- ==================== ADVANCED PROMOTIONS TABLES ====================
+  CREATE TABLE IF NOT EXISTS promotion_coupons (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    campaign_id TEXT REFERENCES promotion_campaigns(id) ON DELETE SET NULL,
+    discount_type TEXT NOT NULL DEFAULT 'Percentage',
+    discount_value REAL NOT NULL DEFAULT 0,
+    min_purchase REAL NOT NULL DEFAULT 0,
+    max_discount REAL DEFAULT 0,
+    usage_limit INTEGER DEFAULT 0,
+    used_count INTEGER NOT NULL DEFAULT 0,
+    per_customer_limit INTEGER DEFAULT 1,
+    expires_at TEXT,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promotion_rules (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    rule_type TEXT NOT NULL DEFAULT 'Cart Threshold',
+    condition_text TEXT NOT NULL,
+    discount_type TEXT NOT NULL DEFAULT 'Percentage',
+    discount_value REAL NOT NULL DEFAULT 0,
+    min_purchase REAL NOT NULL DEFAULT 0,
+    max_discount REAL DEFAULT 0,
+    priority INTEGER NOT NULL DEFAULT 10,
+    is_stackable INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promotion_audiences (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    criteria_summary TEXT,
+    min_orders INTEGER DEFAULT 0,
+    min_spend REAL DEFAULT 0,
+    target_tier TEXT DEFAULT 'Any',
+    inactive_days INTEGER DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promotion_approvals (
+    id TEXT PRIMARY KEY,
+    campaign_id TEXT NOT NULL REFERENCES promotion_campaigns(id) ON DELETE CASCADE,
+    requested_by TEXT NOT NULL,
+    approver TEXT,
+    decision TEXT NOT NULL DEFAULT 'Pending',
+    comments TEXT,
+    decided_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promotion_experiments (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    campaign_a_id TEXT REFERENCES promotion_campaigns(id) ON DELETE SET NULL,
+    campaign_b_id TEXT REFERENCES promotion_campaigns(id) ON DELETE SET NULL,
+    metric TEXT NOT NULL DEFAULT 'Conversion Rate',
+    split_pct INTEGER NOT NULL DEFAULT 50,
+    variant_a_views INTEGER NOT NULL DEFAULT 0,
+    variant_a_conversions INTEGER NOT NULL DEFAULT 0,
+    variant_b_views INTEGER NOT NULL DEFAULT 0,
+    variant_b_conversions INTEGER NOT NULL DEFAULT 0,
+    winner TEXT DEFAULT 'Running',
+    status TEXT NOT NULL DEFAULT 'Running',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- ==================== ADVANCED LOYALTY TABLES ====================
+  CREATE TABLE IF NOT EXISTS loyalty_earn_rules (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    rule_type TEXT NOT NULL DEFAULT 'Spend Ratio',
+    points_per_unit REAL NOT NULL DEFAULT 1,
+    spend_unit_lkr REAL NOT NULL DEFAULT 100,
+    tier_scope TEXT DEFAULT 'All Tiers',
+    garment_category TEXT DEFAULT 'All Products',
+    multiplier REAL NOT NULL DEFAULT 1.0,
+    min_order_lkr REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_redeem_rules (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    redemption_type TEXT NOT NULL DEFAULT 'Invoice Discount',
+    points_value_lkr REAL NOT NULL DEFAULT 5,
+    min_points INTEGER NOT NULL DEFAULT 100,
+    max_points_per_invoice INTEGER NOT NULL DEFAULT 1000,
+    max_pct_of_invoice REAL NOT NULL DEFAULT 20,
+    prevent_expired INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_campaigns (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    campaign_kind TEXT NOT NULL DEFAULT 'Bonus Points',
+    multiplier REAL NOT NULL DEFAULT 2.0,
+    bonus_points INTEGER NOT NULL DEFAULT 0,
+    target_audience TEXT DEFAULT 'All Members',
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Active',
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_redemptions (
+    id TEXT PRIMARY KEY,
+    redemption_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    reward_id TEXT REFERENCES loyalty_rewards(id) ON DELETE SET NULL,
+    invoice_id TEXT,
+    points_spent INTEGER NOT NULL,
+    value_lkr REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Completed',
+    processed_by TEXT,
+    redeemed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS loyalty_expiry_records (
+    id TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    points INTEGER NOT NULL,
+    expiry_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Upcoming',
+    notified_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- ==================== MEMBERSHIP MANAGEMENT TABLES ====================
+  CREATE TABLE IF NOT EXISTS membership_tiers (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    rank_order INTEGER NOT NULL DEFAULT 1,
+    min_qualifying_spend REAL NOT NULL DEFAULT 0,
+    discount_pct REAL NOT NULL DEFAULT 0,
+    points_multiplier REAL NOT NULL DEFAULT 1.0,
+    free_alterations_per_year INTEGER NOT NULL DEFAULT 0,
+    priority_appointments INTEGER NOT NULL DEFAULT 0,
+    doorstep_delivery_perk TEXT DEFAULT 'Standard Fee',
+    card_theme TEXT DEFAULT 'silver',
+    benefits_summary TEXT,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_plans (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    tier_id TEXT REFERENCES membership_tiers(id),
+    billing_cycle TEXT NOT NULL DEFAULT 'Annual',
+    fee_lkr REAL NOT NULL DEFAULT 0,
+    validity_months INTEGER NOT NULL DEFAULT 12,
+    auto_renew INTEGER NOT NULL DEFAULT 0,
+    min_qualifying_spend REAL NOT NULL DEFAULT 0,
+    eligible_groups TEXT DEFAULT 'All Customers',
+    discount_pct REAL NOT NULL DEFAULT 0,
+    priority_appointments INTEGER NOT NULL DEFAULT 0,
+    free_alterations INTEGER NOT NULL DEFAULT 0,
+    exclusive_collections INTEGER NOT NULL DEFAULT 0,
+    doorstep_delivery_benefit TEXT DEFAULT 'Standard',
+    reward_multiplier REAL NOT NULL DEFAULT 1.0,
+    eligible_branches TEXT DEFAULT 'All Branches',
+    upgrade_rules TEXT DEFAULT 'Upgrade anytime with pro-rata credit',
+    cancellation_policy TEXT DEFAULT '30-day notice; non-refundable after 14 days',
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_accounts (
+    id TEXT PRIMARY KEY,
+    member_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    plan_id TEXT REFERENCES membership_plans(id),
+    tier_id TEXT REFERENCES membership_tiers(id),
+    branch_name TEXT DEFAULT 'Colombo 07 - Flagship',
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    auto_renew INTEGER NOT NULL DEFAULT 0,
+    alterations_used INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'Active',
+    notes TEXT,
+    created_by TEXT DEFAULT 'Sinethyaa K.',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_benefits (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Discount',
+    tier_scope TEXT DEFAULT 'All Tiers',
+    value_label TEXT,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_cards (
+    id TEXT PRIMARY KEY,
+    card_no TEXT UNIQUE NOT NULL,
+    member_id TEXT NOT NULL REFERENCES membership_accounts(id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL,
+    tier_name TEXT NOT NULL,
+    holder_name TEXT NOT NULL,
+    issued_date TEXT NOT NULL,
+    valid_until TEXT NOT NULL,
+    card_theme TEXT DEFAULT 'gold',
+    status TEXT NOT NULL DEFAULT 'Active'
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_applications (
+    id TEXT PRIMARY KEY,
+    app_no TEXT UNIQUE NOT NULL,
+    customer_id TEXT REFERENCES customers(id) ON DELETE SET NULL,
+    applicant_name TEXT NOT NULL,
+    phone TEXT,
+    email TEXT,
+    plan_id TEXT REFERENCES membership_plans(id),
+    status TEXT NOT NULL DEFAULT 'Pending',
+    reviewed_by TEXT,
+    review_note TEXT,
+    submitted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    decided_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_renewals (
+    id TEXT PRIMARY KEY,
+    renewal_no TEXT UNIQUE NOT NULL,
+    member_id TEXT NOT NULL REFERENCES membership_accounts(id) ON DELETE CASCADE,
+    old_end_date TEXT NOT NULL,
+    new_end_date TEXT NOT NULL,
+    fee_lkr REAL NOT NULL DEFAULT 0,
+    payment_method TEXT DEFAULT 'Cash',
+    processed_by TEXT,
+    renewed_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_payments (
+    id TEXT PRIMARY KEY,
+    receipt_no TEXT UNIQUE NOT NULL,
+    member_id TEXT NOT NULL REFERENCES membership_accounts(id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL,
+    payment_type TEXT NOT NULL DEFAULT 'Registration Fee',
+    amount REAL NOT NULL DEFAULT 0,
+    method TEXT NOT NULL DEFAULT 'Cash',
+    reference_no TEXT,
+    recorded_by TEXT,
+    paid_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS membership_history (
+    id TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL REFERENCES membership_accounts(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    reason TEXT,
+    actor TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS expenses (
     id TEXT PRIMARY KEY,
     expense_date TEXT NOT NULL DEFAULT (date('now')),
@@ -1707,6 +1984,16 @@ const safeAlters = [
   "ALTER TABLE branches ADD COLUMN status TEXT DEFAULT 'Active'",
   "ALTER TABLE audit_logs ADD COLUMN result TEXT DEFAULT 'Success'",
   "ALTER TABLE audit_logs ADD COLUMN record_ref TEXT",
+  "ALTER TABLE promotion_campaigns ADD COLUMN objective TEXT",
+  "ALTER TABLE promotion_campaigns ADD COLUMN budget REAL DEFAULT 0",
+  "ALTER TABLE promotion_campaigns ADD COLUMN daily_limit INTEGER DEFAULT 0",
+  "ALTER TABLE promotion_campaigns ADD COLUMN per_customer_limit INTEGER DEFAULT 1",
+  "ALTER TABLE promotion_campaigns ADD COLUMN priority INTEGER DEFAULT 10",
+  "ALTER TABLE promotion_campaigns ADD COLUMN approval_status TEXT DEFAULT 'Approved'",
+  "ALTER TABLE promotion_campaigns ADD COLUMN season_name TEXT",
+  "ALTER TABLE promotion_campaigns ADD COLUMN bundle_items TEXT",
+  "ALTER TABLE promotion_campaigns ADD COLUMN payment_methods TEXT DEFAULT 'All Methods'",
+  "ALTER TABLE promotion_campaigns ADD COLUMN auto_activate INTEGER DEFAULT 1",
 ];
 for (const sql of safeAlters) {
   try {
