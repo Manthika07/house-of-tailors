@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calculator,
   CreditCard,
   History,
+  Keyboard,
   Maximize2,
   Minimize2,
   PauseCircle,
@@ -20,6 +22,7 @@ import { api, formatLKR } from '../../api/client';
 import BrandLogo from '../../components/BrandLogo';
 import { useRouter } from '../../router';
 import PosNav from './PosNav';
+import { PosKeyboard, PosNumpad } from './PosTouchInput';
 import './pos.css';
 
 const r2 = (n) => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
@@ -73,6 +76,13 @@ export default function PosTerminalScreen() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // On-screen Numpad & Touch Keyboard
+  const [numpadOpen, setNumpadOpen] = useState(false);
+  const [numTarget, setNumTarget] = useState('invDisc'); // qty | itemDisc | invDisc | delivery
+  const [selectedCartIdx, setSelectedCartIdx] = useState(0);
+  const [kbOpen, setKbOpen] = useState(false);
+  const [kbTarget, setKbTarget] = useState('search'); // search | notes
 
   async function loadAll() {
     const [cat, held, reg] = await Promise.all([
@@ -330,6 +340,12 @@ export default function PosTerminalScreen() {
         </div>
 
         <div className="apos-top-actions">
+          <button type="button" className={`apos-top-btn ${numpadOpen ? 'gold' : ''}`} onClick={() => { setNumpadOpen((v) => !v); setKbOpen(false); }}>
+            <Calculator size={13} /> Numpad
+          </button>
+          <button type="button" className={`apos-top-btn ${kbOpen ? 'gold' : ''}`} onClick={() => { setKbOpen((v) => !v); setNumpadOpen(false); }}>
+            <Keyboard size={13} /> Keyboard
+          </button>
           <button type="button" className="apos-top-btn" onClick={holdSale} title="F8"><PauseCircle size={13} /> Hold</button>
           <button type="button" className="apos-top-btn" onClick={() => navigate('/pos/held-sales')}><PlayCircle size={13} /> Held ({heldSales.length})</button>
           <button type="button" className="apos-top-btn" onClick={() => navigate('/pos/history')}><History size={13} /> History</button>
@@ -386,8 +402,11 @@ export default function PosTerminalScreen() {
           <div className="apos-search-bar">
             <div className="apos-search-input-wrap">
               <Search size={15} style={{ position: 'absolute', left: 10, top: 11, color: '#6B6A65' }} />
-              <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search garments, SKU, barcode or fabric... (F2)" />
+              <input ref={searchRef} value={query} onFocus={() => setKbTarget('search')} onChange={(e) => setQuery(e.target.value)} placeholder="Search garments, SKU, barcode or fabric... (F2)" />
             </div>
+            <button type="button" className="btn-outline btn-sm" onClick={() => { setKbTarget('search'); setKbOpen(true); setNumpadOpen(false); }} title="On-Screen Keyboard">
+              <Keyboard size={13} />
+            </button>
             <button type="button" className="btn-outline btn-sm" onClick={() => setCustomItemOpen(true)}>
               <Plus size={13} /> Custom Item
             </button>
@@ -534,21 +553,21 @@ export default function PosTerminalScreen() {
                 Tap garments or services to add to cart
               </div>
             ) : cart.map((it, idx) => (
-              <div key={`${it.code}-${idx}`} className="apos-cart-item">
+              <div key={`${it.code}-${idx}`} className={`apos-cart-item ${selectedCartIdx === idx && numpadOpen ? 'selected' : ''}`} onClick={() => setSelectedCartIdx(idx)}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>{it.name}</div>
                     <div style={{ fontSize: '0.68rem', color: '#6B6A65' }}>{it.code} • {formatLKR(it.price)} ea</div>
                   </div>
-                  <button type="button" style={{ background: 'none', border: 0, cursor: 'pointer', color: '#B42318' }} onClick={() => setCart((p) => p.filter((_, i) => i !== idx))}><Trash2 size={13} /></button>
+                  <button type="button" style={{ background: 'none', border: 0, cursor: 'pointer', color: '#B42318' }} onClick={(e) => { e.stopPropagation(); setCart((p) => p.filter((_, i) => i !== idx)); }}><Trash2 size={13} /></button>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <div className="apos-qty-stepper">
-                    <button type="button" onClick={() => setCart((p) => p.map((r, i) => (i === idx ? { ...r, qty: Math.max(1, r.qty - 1) } : r)))}>−</button>
-                    <span>{it.qty}</span>
-                    <button type="button" onClick={() => setCart((p) => p.map((r, i) => (i === idx ? { ...r, qty: r.qty + 1 } : r)))}>+</button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setCart((p) => p.map((r, i) => (i === idx ? { ...r, qty: Math.max(1, r.qty - 1) } : r))); }}>−</button>
+                    <span style={{ cursor: 'pointer' }} onClick={(e) => { e.stopPropagation(); setSelectedCartIdx(idx); setNumTarget('qty'); setNumpadOpen(true); setKbOpen(false); }}>{it.qty}</span>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setCart((p) => p.map((r, i) => (i === idx ? { ...r, qty: r.qty + 1 } : r))); }}>+</button>
                   </div>
-                  <input type="number" min={0} placeholder="Disc." value={it.discount || ''} onChange={(e) => setCart((p) => p.map((r, i) => (i === idx ? { ...r, discount: Number(e.target.value || 0) } : r)))} style={{ width: 68, padding: '0.2rem 0.35rem', border: '1px solid #DDD8CE', borderRadius: 6, fontSize: '0.73rem' }} />
+                  <input type="number" min={0} placeholder="Disc." value={it.discount || ''} onFocus={() => { setSelectedCartIdx(idx); setNumTarget('itemDisc'); }} onChange={(e) => setCart((p) => p.map((r, i) => (i === idx ? { ...r, discount: Number(e.target.value || 0) } : r)))} style={{ width: 68, padding: '0.2rem 0.35rem', border: '1px solid #DDD8CE', borderRadius: 6, fontSize: '0.73rem' }} />
                   <strong style={{ fontSize: '0.82rem', color: '#171717' }}>{formatLKR(Math.max(0, it.qty * it.price - (it.discount || 0)))}</strong>
                 </div>
               </div>
@@ -560,13 +579,20 @@ export default function PosTerminalScreen() {
               <option value="">Promo Rule: None</option>
               {(catalog.discounts || []).map((d) => <option key={d.id} value={d.id}>{d.code} ({d.discount_type === 'Percentage' ? `${d.value}%` : d.value})</option>)}
             </select>
-            <input type="number" min={0} placeholder="Manual Disc LKR" value={manualDiscount} onChange={(e) => setManualDiscount(e.target.value)} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.75rem' }} />
+            <input type="number" min={0} placeholder="Manual Disc LKR" value={manualDiscount} onFocus={() => setNumTarget('invDisc')} onChange={(e) => setManualDiscount(e.target.value)} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.75rem' }} />
             <select value={taxRuleId} onChange={(e) => setTaxRuleId(e.target.value)} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.75rem' }}>
               <option value="none">No Tax (0%)</option>
               {(catalog.taxes || []).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.rate}%)</option>)}
             </select>
-            <input type="number" min={0} placeholder="Delivery LKR" value={deliveryCharge || ''} onChange={(e) => setDeliveryCharge(Number(e.target.value || 0))} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.75rem' }} />
+            <input type="number" min={0} placeholder="Delivery LKR" value={deliveryCharge || ''} onFocus={() => setNumTarget('delivery')} onChange={(e) => setDeliveryCharge(Number(e.target.value || 0))} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.75rem' }} />
           </div>
+          <input
+            placeholder="Order / invoice notes (tap Keyboard)..."
+            value={notes}
+            onFocus={() => setKbTarget('notes')}
+            onChange={(e) => setNotes(e.target.value)}
+            style={{ padding: '0.35rem 0.5rem', borderRadius: 7, border: '1px solid #DDD8CE', fontSize: '0.74rem' }}
+          />
 
           <div className="apos-totals-box">
             <div className="pos-summary-line"><span>Subtotal</span><strong>{formatLKR(summary.subtotal)}</strong></div>
@@ -585,6 +611,74 @@ export default function PosTerminalScreen() {
           </button>
         </aside>
       </div>
+
+      {/* FLOATING TOUCH NUMPAD */}
+      {numpadOpen && (() => {
+        const activeItem = cart[selectedCartIdx] || null;
+        const effectiveTarget = (numTarget === 'qty' || numTarget === 'itemDisc') && !activeItem ? 'invDisc' : numTarget;
+        const val = effectiveTarget === 'qty'
+          ? String(activeItem?.qty ?? '')
+          : effectiveTarget === 'itemDisc'
+            ? String(activeItem?.discount || '')
+            : effectiveTarget === 'delivery'
+              ? (deliveryCharge ? String(deliveryCharge) : '')
+              : manualDiscount;
+        const setVal = (next) => {
+          if (effectiveTarget === 'qty' && activeItem) {
+            setCart((p) => p.map((r, i) => (i === selectedCartIdx ? { ...r, qty: next === '' ? 1 : Math.max(1, parseInt(next, 10) || 1) } : r)));
+          } else if (effectiveTarget === 'itemDisc' && activeItem) {
+            setCart((p) => p.map((r, i) => (i === selectedCartIdx ? { ...r, discount: next === '' ? 0 : Number(next) } : r)));
+          } else if (effectiveTarget === 'delivery') {
+            setDeliveryCharge(next === '' ? 0 : Number(next));
+          } else {
+            setManualDiscount(next);
+          }
+        };
+        const targetLabel = effectiveTarget === 'qty'
+          ? `Qty — ${activeItem?.name?.slice(0, 18) || 'Item'}`
+          : effectiveTarget === 'itemDisc'
+            ? `Item Disc — ${activeItem?.name?.slice(0, 14) || 'Item'}`
+            : effectiveTarget === 'delivery'
+              ? 'Delivery Charge (LKR)'
+              : 'Manual Discount (LKR)';
+        const targets = [
+          ...(activeItem ? [{ id: 'qty', label: 'Item Qty' }, { id: 'itemDisc', label: 'Item Disc' }] : []),
+          { id: 'invDisc', label: 'Inv Disc' },
+          { id: 'delivery', label: 'Delivery' },
+        ];
+        const presets = effectiveTarget === 'qty'
+          ? [{ label: '1', value: 1 }, { label: '2', value: 2 }, { label: '3', value: 3 }, { label: '5', value: 5 }]
+          : [{ label: '+500', value: 500, additive: true }, { label: '+1K', value: 1000, additive: true }, { label: '+2K', value: 2000, additive: true }];
+        return (
+          <PosNumpad
+            label={targetLabel}
+            value={val}
+            onChange={setVal}
+            showDecimal={effectiveTarget !== 'qty'}
+            targets={targets}
+            activeTarget={effectiveTarget}
+            onSelectTarget={setNumTarget}
+            presets={presets}
+            onClose={() => setNumpadOpen(false)}
+          />
+        );
+      })()}
+
+      {/* FLOATING TOUCH KEYBOARD */}
+      {kbOpen && (
+        <PosKeyboard
+          label={kbTarget === 'notes' ? 'Invoice Notes' : 'Search Catalogue'}
+          value={kbTarget === 'notes' ? notes : query}
+          onChange={(v) => (kbTarget === 'notes' ? setNotes(v) : setQuery(v))}
+          targets={[
+            { id: 'search', label: 'Search Products' },
+            { id: 'notes', label: 'Invoice Notes' },
+          ]}
+          activeTarget={kbTarget}
+          onSelectTarget={setKbTarget}
+          onClose={() => setKbOpen(false)}
+        />
+      )}
 
       {/* BESPOKE ORDER MODAL */}
       {bespokeOpen && (

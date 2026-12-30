@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Banknote, CheckCircle2, PlayCircle, Plus, Printer, Trash2 } from 'lucide-react';
+import { Banknote, Calculator, CheckCircle2, PlayCircle, Plus, Printer, Trash2 } from 'lucide-react';
 import { api, formatLKR } from '../../api/client';
 import BrandLogo from '../../components/BrandLogo';
 import { PageHeader, StatusBadge } from '../../components/ui';
 import { useRouter } from '../../router';
 import PosNav, { POS_ADDRESS } from './PosNav';
+import { PosNumpad } from './PosTouchInput';
 
 // ---------------- HELD SALES (/pos/held-sales) ----------------
 export function PosHeldSalesScreen() {
@@ -80,6 +81,8 @@ export function PosSplitCheckoutScreen({ invoiceId }) {
   const [advAmount, setAdvAmount] = useState(0);
   const [legs, setLegs] = useState([{ method: 'Cash', amount: '', transactionRef: '', cardLast4: '' }]);
   const [cashTendered, setCashTendered] = useState('');
+  const [showNumpad, setShowNumpad] = useState(true);
+  const [padTarget, setPadTarget] = useState('leg-0'); // leg-0, leg-1..., cash, advance
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
 
@@ -173,7 +176,7 @@ export function PosSplitCheckoutScreen({ invoiceId }) {
                   <option value="">None</option>
                   {advances.map((a) => <option key={a.id} value={a.id}>{a.advance_no} (Avail: {formatLKR(a.available_amount)})</option>)}
                 </select>
-                <input type="number" min={0} value={advAmount} onChange={(e) => setAdvAmount(Number(e.target.value || 0))} style={{ padding: '0.35rem', borderRadius: 7, border: '1px solid #E2D5B0' }} />
+                <input type="number" min={0} value={advAmount} onFocus={() => setPadTarget('advance')} onChange={(e) => setAdvAmount(Number(e.target.value || 0))} style={{ padding: '0.35rem', borderRadius: 7, border: padTarget === 'advance' && showNumpad ? '1.5px solid #C49A3A' : '1px solid #E2D5B0' }} />
               </div>
             </div>
           )}
@@ -183,19 +186,24 @@ export function PosSplitCheckoutScreen({ invoiceId }) {
               <select value={leg.method} onChange={(e) => setLegs((p) => p.map((r, i) => (i === idx ? { ...r, method: e.target.value } : r)))} style={{ padding: '0.4rem', borderRadius: 7, border: '1px solid #DDD8CE' }}>
                 <option>Cash</option><option>Credit Card</option><option>Debit Card</option><option>Bank Transfer</option><option>Digital Payment</option>
               </select>
-              <input type="number" min={0} placeholder="Amount" value={leg.amount} onChange={(e) => setLegs((p) => p.map((r, i) => (i === idx ? { ...r, amount: e.target.value } : r)))} style={{ padding: '0.4rem', borderRadius: 7, border: '1px solid #DDD8CE' }} />
+              <input type="number" min={0} placeholder="Amount" value={leg.amount} onFocus={() => setPadTarget(`leg-${idx}`)} onChange={(e) => setLegs((p) => p.map((r, i) => (i === idx ? { ...r, amount: e.target.value } : r)))} style={{ padding: '0.4rem', borderRadius: 7, border: padTarget === `leg-${idx}` && showNumpad ? '1.5px solid #C49A3A' : '1px solid #DDD8CE' }} />
               <input placeholder={leg.method.includes('Card') ? 'Last 4 digits' : 'Ref # (unique)'} value={leg.method.includes('Card') ? leg.cardLast4 : leg.transactionRef} onChange={(e) => setLegs((p) => p.map((r, i) => (i === idx ? (leg.method.includes('Card') ? { ...r, cardLast4: e.target.value } : { ...r, transactionRef: e.target.value }) : r)))} style={{ padding: '0.4rem', borderRadius: 7, border: '1px solid #DDD8CE' }} />
               {legs.length > 1 && <button type="button" className="btn-outline btn-sm" onClick={() => setLegs((p) => p.filter((_, i) => i !== idx))}><Trash2 size={13} /></button>}
             </div>
           ))}
 
-          <button type="button" className="btn-outline btn-sm" style={{ marginBottom: '1rem' }} onClick={() => setLegs((p) => [...p, { method: 'Credit Card', amount: String(Math.max(0, remaining)), transactionRef: '', cardLast4: '' }])}>
-            <Plus size={13} /> Add Split Payment Method
-          </button>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <button type="button" className="btn-outline btn-sm" onClick={() => setLegs((p) => [...p, { method: 'Credit Card', amount: String(Math.max(0, remaining)), transactionRef: '', cardLast4: '' }])}>
+              <Plus size={13} /> Add Split Payment Method
+            </button>
+            <button type="button" className="btn-outline btn-sm" onClick={() => setShowNumpad((v) => !v)}>
+              <Calculator size={13} /> {showNumpad ? 'Hide Numpad' : 'Show Numpad'}
+            </button>
+          </div>
 
           {cashLegSum > 0 && (
             <div style={{ background: '#F7F5EF', padding: '0.65rem', borderRadius: 9, marginBottom: '0.9rem', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', alignItems: 'center' }}>
-              <div className="hot-field"><label><Banknote size={13} /> Cash Tendered (LKR)</label><input type="number" min={0} value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} placeholder={String(cashLegSum)} /></div>
+              <div className="hot-field"><label><Banknote size={13} /> Cash Tendered (LKR)</label><input type="number" min={0} value={cashTendered} onFocus={() => setPadTarget('cash')} onChange={(e) => setCashTendered(e.target.value)} placeholder={String(cashLegSum)} style={{ borderColor: padTarget === 'cash' && showNumpad ? '#C49A3A' : undefined }} /></div>
               <div><div style={{ fontSize: '0.73rem', color: '#6B6A65' }}>Change to Return</div><strong style={{ fontSize: '1.15rem', color: '#1F7A2B' }}>{formatLKR(change)}</strong></div>
             </div>
           )}
@@ -208,6 +216,57 @@ export function PosSplitCheckoutScreen({ invoiceId }) {
           <button type="submit" className="btn-gold" style={{ width: '100%', justifyContent: 'center', padding: '0.75rem' }} disabled={dueBefore <= 0 && done}>
             Complete Checkout & Record Payments
           </button>
+
+          {showNumpad && (() => {
+            const legMatch = padTarget.startsWith('leg-') ? Number(padTarget.slice(4)) : -1;
+            const validLegIdx = legMatch >= 0 && legMatch < legs.length ? legMatch : -1;
+            const target = padTarget === 'cash' && cashLegSum > 0
+              ? 'cash'
+              : padTarget === 'advance' && advances.length > 0
+                ? 'advance'
+                : validLegIdx >= 0
+                  ? `leg-${validLegIdx}`
+                  : 'leg-0';
+            const padValue = target === 'cash'
+              ? cashTendered
+              : target === 'advance'
+                ? String(advAmount || '')
+                : String(legs[Number(target.slice(4))]?.amount ?? '');
+            const setPadValue = (next) => {
+              if (target === 'cash') setCashTendered(next);
+              else if (target === 'advance') setAdvAmount(next === '' ? 0 : Number(next));
+              else {
+                const idx = Number(target.slice(4));
+                setLegs((p) => p.map((r, i) => (i === idx ? { ...r, amount: next } : r)));
+              }
+            };
+            const targets = [
+              ...legs.map((l, i) => ({ id: `leg-${i}`, label: `${l.method} #${i + 1}` })),
+              ...(cashLegSum > 0 ? [{ id: 'cash', label: 'Cash Tendered' }] : []),
+              ...(advances.length > 0 ? [{ id: 'advance', label: 'Advance' }] : []),
+            ];
+            const exactValue = target === 'cash' ? cashLegSum : dueBefore;
+            const presets = [
+              { label: 'Exact', value: exactValue },
+              { label: '+500', value: 500, additive: true },
+              { label: '+1K', value: 1000, additive: true },
+              { label: '+2K', value: 2000, additive: true },
+              { label: '+5K', value: 5000, additive: true },
+            ];
+            return (
+              <PosNumpad
+                embedded
+                label={target === 'cash' ? 'Cash Tendered (LKR)' : target === 'advance' ? 'Advance Amount (LKR)' : `${legs[Number(target.slice(4))]?.method || 'Payment'} Amount (LKR)`}
+                value={padValue}
+                onChange={setPadValue}
+                targets={targets}
+                activeTarget={target}
+                onSelectTarget={setPadTarget}
+                presets={presets}
+                onEnter={() => {}}
+              />
+            );
+          })()}
         </form>
       </div>
     </div>
